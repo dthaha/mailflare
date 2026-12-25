@@ -1,6 +1,10 @@
 # This build holds no Cloudflare credentials: DNS and Email Routing are yours to
 # manage (see docs/manual-setup.md). Nothing below is required to receive mail.
 
+# Optional: the public origin of this install (e.g. https://mail.hafamily.tech).
+# Used for links in email, password resets, JMAP and the MCP host check.
+# APP_URL=https://mail.hafamily.tech
+
 # Optional: lets the admin dashboard trigger the GitHub update workflow.
 # GITHUB_UPDATE_TOKEN=github...rite
 # GITHUB_UPDATE_REPO=owner/repo

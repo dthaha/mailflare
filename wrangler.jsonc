@@ -8,6 +8,13 @@
 		"nodejs_compat",
 		"global_fetch_strictly_public"
 	],
+	// Public origin of this install. Links in email, password resets, JMAP and
+	// the MCP host check use it; the custom domain is attached to this Worker
+	// in Cloudflare (Workers & Pages -> mailflare -> Settings -> Domains &
+	// Routes).
+	"vars": {
+		"APP_URL": "https://mail.hafamily.tech",
+	},
 	// Email Routing rules are configuration, not application state, so they are
 	// set by the operator in the dashboard instead of being reconciled on
 	// deploy. Wrangler's `addresses` field calls the account-level Email
