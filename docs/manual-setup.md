@@ -66,17 +66,13 @@ Add a routing rule (**Email Routing → Routing Rules → Create routing rule**)
 **Catch-all rule** with the same action covers every address on the apex, which is
 what you want for a mail server that decides for itself which mailboxes exist.
 
-The catch-all is already declared in `wrangler.jsonc`, so `npm run deploy`
-reconciles it (Wrangler 4.113.0 or newer):
-
-```jsonc
-{
-	"addresses": ["*@hafamily.tech"]
-}
-```
-
-Wrangler creates a rule for each literal address and treats `*@domain` as the
-catch-all; the set in the file becomes the set in the account on every deploy.
+This is a one-time dashboard (or zone-scoped API) change, not part of
+`npm run deploy`. `wrangler.jsonc` deliberately has no `addresses` field:
+Wrangler's reconciliation of that field calls the account-level Email Routing
+API, and Cloudflare only exposes Email Routing rules permissions at zone scope,
+so the deploy fails with `Authentication error [code: 10000]` after the Worker
+has already uploaded. Setting the catch-all by hand keeps routing with the
+operator, which is the rest of this build's premise.
 
 Add `hafamily.tech` in Mailflare (**Admin → Domains**) and it is live as soon as a
 message arrives.

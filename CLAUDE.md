@@ -116,7 +116,7 @@ Mailbox authorization is separate from user role and goes through `src/lib/mailb
 
 ### This fork: no Cloudflare writes, no licensing
 
-`hasCloudflareCredentials()` (`src/lib/runtime.ts`) is a constant `false`, so every domain takes the manual path: `provisionDomainOnCloudflare` (`src/lib/domains/provision.ts`) records `MANUAL_ZONE_ID` and nothing else. `src/lib/cloudflare-api.ts` is a shim — `cfRequest` rejects and the two routing helpers are no-ops — and there is no token, key or account id in `env.d.ts`. Do not add one: DNS and Email Routing are the operator's, declared in the dashboard or in `wrangler.jsonc`'s `addresses` field. `tests/manual-dns-mode.test.mjs` fails the build if a source file starts calling the Cloudflare API again.
+`hasCloudflareCredentials()` (`src/lib/runtime.ts`) is a constant `false`, so every domain takes the manual path: `provisionDomainOnCloudflare` (`src/lib/domains/provision.ts`) records `MANUAL_ZONE_ID` and nothing else. `src/lib/cloudflare-api.ts` is a shim — `cfRequest` rejects and the two routing helpers are no-ops — and there is no token, key or account id in `env.d.ts`. Do not add one: DNS and Email Routing are the operator's, set in the dashboard. `tests/manual-dns-mode.test.mjs` fails the build if a source file starts calling the Cloudflare API again.
 
 `getLicenseEntitlements` (`src/lib/licenses/service.ts`) returns Team unconditionally, so branding, forwarding and account management are always on; do not reintroduce a key check. Public DNS (DNS-over-HTTPS in `src/lib/dns-query.ts`) is the only way the app learns what a domain's records look like.
 

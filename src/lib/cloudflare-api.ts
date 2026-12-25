@@ -3,9 +3,8 @@
  *
  * Mailflare stores mail; it does not own your DNS or your Email Routing config.
  * The operator points MX at Cloudflare Email Routing and creates the routing
- * rule (dashboard, or the `addresses` field in wrangler.jsonc) that sends mail
- * to this Worker, so nothing here can read or write a zone and no credential is
- * ever held at runtime.
+ * rule (set in the dashboard) that sends mail to this Worker, so nothing here
+ * can read or write a zone and no credential is ever held at runtime.
  *
  * The two routing helpers below survive as explicit no-ops because mailbox and
  * account code calls them on every create: with manual zones there is no rule to

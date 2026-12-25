@@ -9,12 +9,11 @@
 		"global_fetch_strictly_public"
 	],
 	// Email Routing rules are configuration, not application state, so they are
-	// declared here instead of being created at runtime with a Cloudflare token.
-	// Wrangler (>= 4.113.0) reconciles these on deploy: each entry uses the
-	// "Send to a Worker" action, and "*@hafamily.tech" is the apex catch-all.
-	"addresses": [
-		"*@hafamily.tech",
-	],
+	// set by the operator in the dashboard instead of being reconciled on
+	// deploy. Wrangler's `addresses` field calls the account-level Email
+	// Routing API, which has no grantable token scope: Email Routing rules are
+	// zone-scoped only, so a deploy that declares addresses fails with
+	// "Authentication error [code: 10000]" after the Worker has uploaded.
 	"assets": {
 		"binding": "ASSETS",
 		"not_found_handling": "none",
