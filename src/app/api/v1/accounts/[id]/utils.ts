@@ -7,7 +7,6 @@ import { authenticateAdminApiKey, canManageAdminAccounts } from "@/lib/api/admin
 import { updateManagedAccountSchema } from "@/lib/validators";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { selectAccountById, updateAccountCredentials } from "@/app/api/accounts/[id]/utils";
-import { deleteUserSessions } from "@/lib/auth/session";
 import type { AdminAccountRouteParams } from "./types";
 
 export async function GET(request: Request, { params }: AdminAccountRouteParams) {
@@ -38,8 +37,7 @@ export async function PATCH(request: Request, { params }: AdminAccountRouteParam
 	if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 	const canForwardEmail = (await getLicenseEntitlements(env)).canForwardEmail;
 	if (!canForwardEmail && parsed.data.forwardingEmail && parsed.data.forwardingEmail !== account.forwardingEmail) return NextResponse.json({ error: "A Pro or Team license is required for email forwarding" }, { status: 403 });
-	await updateAccountCredentials(db, id, { name: parsed.data.name, password: parsed.data.password ?? null });
-	if (parsed.data.password) await deleteUserSessions(env, id);
+	await updateAccountCredentials(db, id, { name: parsed.data.name });
 	await db.update(users).set({
 		role: parsed.data.role,
 		disabled: parsed.data.disabled,

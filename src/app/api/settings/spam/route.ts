@@ -7,6 +7,7 @@ import { requireSessionUser } from "@/lib/api/auth";
 import { getEnv } from "@/lib/cloudflare";
 import type { UpdateSpamSettingsInput } from "./types";
 import { parseUpdateSpamSettingsRequest } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -16,6 +17,8 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const auth = await requireSessionUser(env, request);
 	if (auth.error) return auth.error;

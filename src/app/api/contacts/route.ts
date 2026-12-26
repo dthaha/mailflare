@@ -7,6 +7,7 @@ import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { getPersonalIdentityForAddress, syncPersonalIdentity } from "@/lib/profile/sync";
 import type { ContactRequestInput } from "./types";
 import { getContactByEmail, saveManualContactName, toContactDetails } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -49,6 +50,8 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await requireUser(env, request);
 	const body = (await request.json()) as ContactRequestInput;

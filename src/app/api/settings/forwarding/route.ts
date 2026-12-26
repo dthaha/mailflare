@@ -8,8 +8,11 @@ import { getEnv } from "@/lib/cloudflare";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
 import type { UpdateForwardingEmailInput } from "./types";
 import { parseUpdateForwardingEmailRequest } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function PATCH(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await requireUser(env, request);
 	let input: UpdateForwardingEmailInput;

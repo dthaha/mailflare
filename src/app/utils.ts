@@ -63,8 +63,5 @@ export function getHomeActions(isLoggedIn: boolean): HomeAction[] {
 		return [{ href: "/inbox", label: "Dashboard", variant: "default" }];
 	}
 
-	return [
-		{ href: "/login", label: "Log in", variant: "outline" },
-		{ href: "/setup", label: "Create account", variant: "default" },
-	];
+	return [{ href: "/setup", label: "Open Mailflare", variant: "default" }];
 }

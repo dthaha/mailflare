@@ -27,6 +27,12 @@ interface CloudflareEnv {
 	GITHUB_UPDATE_REPO?: string;
 	/** Public origin of this install (https://mail.example.com) when it sits behind a proxy. */
 	APP_URL?: string;
+	/** Cloudflare Access team domain, e.g. https://hafamily-prod.cloudflareaccess.com. Required in production. */
+	ACCESS_TEAM_DOMAIN?: string;
+	/** Access application audience (AUD) tag for the mailflare Access app. Required in production. */
+	ACCESS_AUD?: string;
+	/** Local development only (.dev.vars): act as this email when no Access JWT is present. */
+	ACCESS_DEV_EMAIL?: string;
 	/**
 	 * Name of the Worker that Email Routing rules point at, used only to render the
 	 * manual setup instructions. Defaults to "mailflare".

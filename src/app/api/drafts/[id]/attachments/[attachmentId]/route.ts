@@ -6,6 +6,7 @@ import { agentDraftMetadata, messages } from "@/db/schema";
 import { requireUser } from "@/lib/auth/cookies";
 import { deleteMessageAttachment } from "@/lib/email/attachments";
 import { userOwnsDraft } from "../../../utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 type DraftAttachmentRouteParams = {
 	params: Promise<{ id: string; attachmentId: string }>;
@@ -13,6 +14,8 @@ type DraftAttachmentRouteParams = {
 
 /** Drop one file from a draft, e.g. an attachment carried over by Forward the user does not want to send. */
 export async function DELETE(request: Request, { params }: DraftAttachmentRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id, attachmentId } = await params;
 	const env = getEnv();
 	const user = await requireUser(env, request);

@@ -9,8 +9,11 @@ import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { syncPersonalIdentity } from "@/lib/profile/sync";
 import type { UpdateProfileInput } from "./types";
 import { parseUpdateProfileRequest } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function PATCH(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await requireUser(env, request);
 	let parsed: UpdateProfileInput;
@@ -36,7 +39,7 @@ export async function PATCH(request: Request) {
 	});
 	await db
 		.update(users)
-		.set({ resetEmail: parsed.resetEmail, forwardingEmail })
+		.set({ forwardingEmail })
 		.where(eq(users.id, user.id));
 
 	return NextResponse.json({
@@ -44,7 +47,6 @@ export async function PATCH(request: Request) {
 			id: user.id,
 			email: user.email,
 			name: parsed.name,
-			resetEmail: parsed.resetEmail,
 			forwardingEmail,
 			canForwardEmail,
 		},

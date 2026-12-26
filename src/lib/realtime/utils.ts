@@ -4,21 +4,6 @@ import { domains, mailboxAccess, mailboxes } from "@/db/schema";
 import { isTeamMailboxSharingEnabled } from "@/lib/mailboxes/access-utils";
 import type { NewMessageNotification, AgentDraftNotification } from "./types";
 
-export function getSessionTokenFromRequest(request: Request): string | undefined {
-	const cookie = request.headers.get("Cookie");
-	if (!cookie) return undefined;
-
-	for (const part of cookie.split(";")) {
-		const [name, ...valueParts] = part.trim().split("=");
-		if (name === "ep_session") {
-			const value = valueParts.join("=");
-			return value ? decodeURIComponent(value) : undefined;
-		}
-	}
-
-	return undefined;
-}
-
 export async function getMailboxNotificationUserIds(
 	env: CloudflareEnv,
 	mailboxId: string,

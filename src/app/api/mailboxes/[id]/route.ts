@@ -11,6 +11,7 @@ import { syncPersonalIdentity } from "@/lib/profile/sync";
 import { updateMailboxSchema } from "@/lib/validators";
 import type { MailboxRouteParams } from "./types";
 import { getMailboxUpdateValues, selectMailboxForUser } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request, { params }: MailboxRouteParams) {
 	const { id } = await params;
@@ -41,6 +42,8 @@ export async function GET(request: Request, { params }: MailboxRouteParams) {
 }
 
 export async function PATCH(request: Request, { params }: MailboxRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const env = getEnv();
 	const user = await requireUser(env, request);
@@ -112,6 +115,8 @@ export async function PATCH(request: Request, { params }: MailboxRouteParams) {
 }
 
 export async function DELETE(request: Request, { params }: MailboxRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const env = getEnv();
 	const user = await requireUser(env, request);

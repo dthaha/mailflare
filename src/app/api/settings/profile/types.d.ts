@@ -8,7 +8,6 @@ export type ProfileResponse = {
 		id: string;
 		email: string;
 		name: string;
-		resetEmail: string | null;
 		forwardingEmail: string | null;
 	};
 };

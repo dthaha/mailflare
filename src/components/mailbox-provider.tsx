@@ -14,10 +14,6 @@ import {
 	isIdentityMailbox,
 	SELECTED_MAILBOX_STORAGE_KEY,
 } from "./mailbox-provider-utils";
-import {
-	AUTH_SESSION_CHANGED_EVENT,
-	getClientSessionToken,
-} from "@/lib/auth/client";
 import { PROFILE_NAME_CHANGED_EVENT } from "@/lib/profile/name-client";
 import { PROFILE_AVATAR_CHANGED_EVENT } from "@/lib/profile/avatar-client";
 import type { ProfileNameChangedDetail } from "@/lib/profile/types";
@@ -61,11 +57,10 @@ export function MailboxProvider({ children }: { children: ReactNode }) {
 
 	useEffect(() => {
 		let cancelled = false;
-		const sessionToken = getClientSessionToken();
 
 		fetchMailboxOptions()
 			.then((items) => {
-				if (cancelled || sessionToken !== getClientSessionToken()) return;
+				if (cancelled) return;
 				setMailboxes(items);
 
 				const storedId = localStorage.getItem(SELECTED_MAILBOX_STORAGE_KEY);
@@ -85,23 +80,12 @@ export function MailboxProvider({ children }: { children: ReactNode }) {
 			})
 			.catch(() => {})
 			.finally(() => {
-				if (!cancelled && sessionToken === getClientSessionToken()) setIsLoading(false);
+				if (!cancelled) setIsLoading(false);
 			});
 
 		return () => {
 			cancelled = true;
 		};
-	}, []);
-
-	useEffect(() => {
-		function resetMailboxState() {
-			setMailboxes([]);
-			setSelectedMailboxState(null);
-			setIsLoading(true);
-		}
-
-		window.addEventListener(AUTH_SESSION_CHANGED_EVENT, resetMailboxState);
-		return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, resetMailboxState);
 	}, []);
 
 	useEffect(() => {

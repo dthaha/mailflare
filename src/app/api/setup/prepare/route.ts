@@ -3,8 +3,11 @@ import { hasAdminAccount } from "@/lib/auth/setup";
 import { getEnv } from "@/lib/cloudflare";
 import { getSetupRequirementChecks } from "@/lib/setup/configuration";
 import { migrateCleanDatabase } from "@/lib/setup/migration";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
-export async function POST() {
+export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	if (await hasAdminAccount(env)) {
 		return NextResponse.json({ error: "Initial setup is already complete" }, { status: 403 });

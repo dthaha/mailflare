@@ -127,11 +127,6 @@ export const updateManagedAccountSchema = z.object({
 		(value) => (typeof value === "string" ? value.trim() : value),
 		z.string().email().or(z.literal("")).optional().transform((value) => value === undefined ? undefined : value || null),
 	),
-	/** Set a new password for the account; every session of that user is revoked. */
-	password: z.preprocess(
-		(value) => (typeof value === "string" ? value.trim() : value),
-		z.string().min(8).max(128).or(z.literal("")).optional().transform((value) => value || null),
-	),
 });
 
 export const createAccountSchema = z.object({
@@ -148,7 +143,6 @@ export const createAccountSchema = z.object({
 export const createUserAccountSchema = z.object({
 	username: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
 	domainId: z.string().min(1),
-	password: z.string().min(8).max(128),
 	role: z.enum(["admin", "user"]).default("user"),
 });
 
@@ -206,10 +200,6 @@ export const folderSchema = z.object({
 
 export const updateProfileSchema = z.object({
 	name: z.string().trim().min(1).max(100),
-	resetEmail: z.preprocess(
-		(value) => (typeof value === "string" ? value.trim() : value),
-		z.string().email().or(z.literal("")).transform((value) => value || null),
-	),
 	forwardingEmail: z.preprocess(
 		(value) => (typeof value === "string" ? value.trim() : value),
 		z.string().email().or(z.literal("")).optional().transform((value) => value === undefined ? undefined : value || null),

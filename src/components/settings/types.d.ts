@@ -1,13 +1,11 @@
 export type ProfileFormProps = {
 	initialName: string;
-	initialResetEmail: string;
 	email: string;
 };
 
 export type ProfileFormResponse = {
 	user?: {
 		name: string;
-		resetEmail: string | null;
 		forwardingEmail: string | null;
 		canForwardEmail: boolean;
 	};
@@ -18,7 +16,6 @@ export type AccountSettingsResponse = {
 	user?: {
 		email: string;
 		name: string;
-		resetEmail: string | null;
 		forwardingEmail: string | null;
 		canForwardEmail: boolean;
 	};

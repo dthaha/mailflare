@@ -7,8 +7,11 @@ import { getEnv } from "@/lib/cloudflare";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { routingRuleSchema } from "@/lib/validators";
 import type { RoutingRuleRouteParams } from "./types";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function PATCH(request: Request, { params }: RoutingRuleRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const env = getEnv();
 	const user = await requireUser(env, request);
@@ -62,6 +65,8 @@ export async function PATCH(request: Request, { params }: RoutingRuleRouteParams
 }
 
 export async function DELETE(request: Request, { params }: RoutingRuleRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const env = getEnv();
 	const user = await requireUser(env, request);

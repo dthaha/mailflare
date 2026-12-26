@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { authFetch, getClientSessionToken } from "@/lib/auth/client";
+import { authFetch } from "@/lib/auth/client";
 import { getHomeActions, heroMessages, sidebarItems } from "./utils";
 import { ArrowRight, Inbox, Mail, Search, ShieldCheck } from "lucide-react";
 import { useBranding } from "@/components/branding-provider";
@@ -14,7 +14,6 @@ export default function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!getClientSessionToken()) return;
 
     authFetch("/api/auth/me", { redirectOnUnauthorized: false })
       .then((response) => {
@@ -79,20 +78,20 @@ export default function HomePage() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button size="lg" asChild className="rounded-full px-6">
                 <Link href={actions.at(-1)?.href ?? "/setup"}>
-                  {hasUser ? "Open dashboard" : "Create account"}
+                  {hasUser ? "Open dashboard" : "Open Mailflare"}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                asChild
-                className="rounded-full border-neutral-200 bg-white px-6"
-              >
-                <Link href={hasUser ? "/inbox" : "/login"}>
-                  {hasUser ? "View inbox" : "Log in"}
-                </Link>
-              </Button>
+              {hasUser && (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  asChild
+                  className="rounded-full border-neutral-200 bg-white px-6"
+                >
+                  <Link href="/inbox">View inbox</Link>
+                </Button>
+              )}
             </div>
           </div>
 

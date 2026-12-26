@@ -5,6 +5,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { deleteAvatarImages, getAvatarImageResponse, getOptimizedAvatarFiles, storeAvatarImages } from "@/lib/avatar-images";
 import { syncPersonalIdentity } from "@/lib/profile/sync";
 import { avatarKeyFor } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -16,6 +17,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await getCurrentUser(env, request);
 	if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -41,6 +44,8 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await getCurrentUser(env, request);
 	if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -13,8 +13,11 @@ import {
 	getStatusForBulkAction,
 	isAllowedBulkMessageAction,
 } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await getCurrentUser(env, request);
 	if (!user) {

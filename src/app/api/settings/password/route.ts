@@ -9,8 +9,11 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { getEnv } from "@/lib/cloudflare";
 import type { ChangePasswordInput } from "./types";
 import { parseChangePasswordRequest } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function PATCH(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await requireUser(env, request);
 	let parsed: ChangePasswordInput;

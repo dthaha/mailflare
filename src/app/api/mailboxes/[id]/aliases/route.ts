@@ -9,6 +9,7 @@ import { newId } from "@/lib/ids";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { createMailboxAliasSchema } from "@/lib/validators";
 import type { MailboxRouteParams } from "../types";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 async function getManagedMailbox(
 	db: ReturnType<typeof getDb>,
@@ -71,6 +72,8 @@ export async function GET(request: Request, { params }: MailboxRouteParams) {
 }
 
 export async function POST(request: Request, { params }: MailboxRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const env = getEnv();
 	const user = await requireUser(env, request);
@@ -146,6 +149,8 @@ export async function POST(request: Request, { params }: MailboxRouteParams) {
 }
 
 export async function DELETE(request: Request, { params }: MailboxRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const env = getEnv();
 	const user = await requireUser(env, request);

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
+import { requireSameOrigin } from "@/lib/auth/origin";
 import { authorizeAdminRequest, dispatchUpdateWorkflow, getUpdateStatus } from "./utils";
 
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const authorization = await authorizeAdminRequest(request);
 	if ("error" in authorization) return authorization.error;
 

@@ -7,7 +7,6 @@ export type Account = {
 	id: string;
 	email: string;
 	name: string;
-	resetEmail: string | null;
 	role: "admin" | "user";
 	disabled?: boolean;
 	hasAvatar?: boolean;

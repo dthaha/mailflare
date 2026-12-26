@@ -7,6 +7,7 @@ import { getEnv } from "@/lib/cloudflare";
 import { newId } from "@/lib/ids";
 import { folderSchema } from "@/lib/validators";
 import { getMailboxFolderAccess, listFoldersForMailbox } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -28,6 +29,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await requireUser(env, request);
 	const parsed = folderSchema.safeParse(await request.json());

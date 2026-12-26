@@ -1,4 +1,3 @@
-import { persistAuthSession } from "@/lib/auth/client";
 import type { LoginResult } from "./types";
 
 export async function submitLogin(form: FormData): Promise<{ ok: boolean; data: LoginResult }> {
@@ -15,7 +14,7 @@ export async function submitLogin(form: FormData): Promise<{ ok: boolean; data: 
 
 	return {
 		ok: res.ok,
-		data: (await persistAuthSession(res)) as LoginResult,
+		data: (await res.json()) as LoginResult,
 	};
 }
 
@@ -27,5 +26,5 @@ export async function submitMfaCode(challengeToken: string, code: string): Promi
 		signal: AbortSignal.timeout(20_000),
 		body: JSON.stringify({ challengeToken, code }),
 	});
-	return { ok: res.ok, data: (await persistAuthSession(res)) as LoginResult };
+	return { ok: res.ok, data: (await res.json()) as LoginResult };
 }

@@ -13,6 +13,7 @@ import { getDraftSender, userOwnsDraft } from "../utils";
 import { listMessageAttachments } from "@/lib/email/attachments";
 import { deleteMessageWithObjects } from "@/lib/email/message-cleanup";
 import { parseAgentScheduledAt } from "@/lib/agent/schedule";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request, { params }: DraftRouteParams) {
 	const { id } = await params;
@@ -31,6 +32,8 @@ export async function GET(request: Request, { params }: DraftRouteParams) {
 }
 
 export async function PATCH(request: Request, { params }: DraftRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const env = getEnv();
 	const user = await requireUser(env, request);
@@ -83,6 +86,8 @@ export async function PATCH(request: Request, { params }: DraftRouteParams) {
 }
 
 export async function DELETE(request: Request, { params }: DraftRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const env = getEnv();
 	const user = await requireUser(env, request);

@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
 import { MANUAL_ZONE_ID } from "@/lib/domains/provision";
 import { setupDomainSchema } from "@/lib/validators";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 /**
  * Domain verification in this build is a shape check, not a lookup: the install
@@ -11,6 +12,8 @@ import { setupDomainSchema } from "@/lib/validators";
  * against public DNS on the domain page.
  */
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	await requireUser(env, request);
 	const parsed = setupDomainSchema.safeParse(await request.json());

@@ -3,8 +3,11 @@ import { cookies } from "next/headers";
 import { getEnv } from "@/lib/cloudflare";
 import { deleteSession, getUserFromSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { recordAuthActivity } from "@/lib/auth/activity";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const jar = await cookies();
 	const authorization = request.headers.get("Authorization");

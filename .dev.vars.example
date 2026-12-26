@@ -13,6 +13,11 @@
 # Optional: Cloudflare Turnstile on the first-run registration form.
 # TURNSTILE_SECRET_KEY=
 
+# Local development only: act as this email when no Cloudflare Access JWT is
+# present. Ignored in production builds; ACCESS_TEAM_DOMAIN and ACCESS_AUD come
+# from wrangler.jsonc.
+# ACCESS_DEV_EMAIL=dha@hafamily.tech
+
 # The Worker uses the AI binding in wrangler.jsonc. Override its chat/draft model
 # if needed (the default is a US-origin model on Workers AI).
 # AI_MODEL=@cf/meta/llama-3.3-70b-instruct-fp8-fast

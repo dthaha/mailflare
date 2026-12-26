@@ -35,7 +35,7 @@ export async function fetchAccount(accountId: string): Promise<AccountDetail> {
 
 export async function updateAccount(
 	accountId: string,
-	input: { email: string; name: string; password?: string; disabled: boolean },
+	input: { email: string; name: string; disabled: boolean },
 ): Promise<void> {
 	const res = await authFetch(`/api/accounts/${accountId}`, {
 		method: "PATCH",
@@ -120,7 +120,6 @@ export async function saveManagedAccount(account: ManagedAccount): Promise<void>
 			disabled: account.disabled,
 			canManageMailboxes: account.canManageMailboxes,
 			forwardingEmail: account.forwardingEmail,
-			password: account.newPassword || undefined,
 		}),
 	});
 	const data = (await response.json()) as { error?: string };

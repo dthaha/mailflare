@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState } from "react";
-import { AUTH_SESSION_CHANGED_EVENT, authFetch } from "@/lib/auth/client";
+import { authFetch } from "@/lib/auth/client";
 import { readInitialAssistantAvailability, saveAssistantAvailability } from "@/lib/agent/availability-client";
 import type { AssistantAvailabilityResponse } from "./assistant-availability-types";
 
@@ -26,12 +26,10 @@ export function useAssistantAvailability() {
 		const onVisibilityChange = () => { if (!document.hidden) void refresh(); };
 		void refresh();
 		window.addEventListener("focus", onFocus);
-		window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onFocus);
 		document.addEventListener("visibilitychange", onVisibilityChange);
 		return () => {
 			active = false;
 			window.removeEventListener("focus", onFocus);
-			window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onFocus);
 			document.removeEventListener("visibilitychange", onVisibilityChange);
 		};
 	}, []);

@@ -5,9 +5,12 @@ import { readJsonBody } from "@/lib/http/request";
 import { verifyPassword } from "@/lib/auth/password";
 import { disableMfa, verifySecondFactor } from "@/lib/auth/mfa";
 import { mfaDisableSchema } from "@/lib/validators";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 /** Turning MFA off needs both factors, so a stolen session alone cannot do it. */
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const auth = await requireSessionUser(env, request);
 	if (auth.error) return auth.error;

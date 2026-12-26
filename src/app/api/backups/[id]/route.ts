@@ -3,11 +3,14 @@ import { assertAdmin } from "@/lib/auth/admin";
 import { requireUser } from "@/lib/auth/cookies";
 import { deleteBackup } from "@/lib/backups/service";
 import { getEnv } from "@/lib/cloudflare";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function DELETE(
 	request: Request,
 	{ params }: { params: Promise<{ id: string }> },
 ) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	try {
 		const user = await requireUser(env, request);

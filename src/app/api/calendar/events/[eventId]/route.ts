@@ -9,8 +9,11 @@ import { sendEmail } from "@/lib/email/send";
 import type { CalendarEventInput } from "../types";
 import type { CalendarEventRouteParams } from "./types";
 import { normalizeCalendarColor } from "../utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function PATCH(request: Request, { params }: CalendarEventRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await requireUser(env, request);
 	const { eventId } = await params;
@@ -29,6 +32,8 @@ export async function PATCH(request: Request, { params }: CalendarEventRoutePara
 }
 
 export async function DELETE(_request: Request, { params }: CalendarEventRouteParams) {
+	const originError = requireSameOrigin(_request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await requireUser(env, _request);
 	const { eventId } = await params;

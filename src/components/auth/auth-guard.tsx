@@ -6,39 +6,35 @@ import { authFetch } from "@/lib/auth/client";
 import type { AuthGuardProps } from "./auth-guard-types";
 import { LoadingTransition } from "@/components/loading-transition";
 
-export function AuthGuard({ children, mode = "protected", requireMailbox, requireRole }: AuthGuardProps) {
+type GuardState = "loading" | "authorized" | "denied";
+
+export function AuthGuard({ children, requireMailbox, requireRole }: AuthGuardProps) {
 	const pathname = usePathname();
 	const router = useRouter();
-	const [authorized, setAuthorized] = useState(mode === "public");
+	const [state, setState] = useState<GuardState>("loading");
 
 	useEffect(() => {
 		let cancelled = false;
 
 		async function checkSession() {
 			try {
-				const cookieResponse = await fetch("/api/auth/me", {
+				const response = await authFetch("/api/auth/me", {
+					redirectOnUnauthorized: false,
 					cache: "no-store",
 					signal: AbortSignal.timeout(5_000),
 				});
-				const response = cookieResponse.ok || cookieResponse.status !== 401
-					? cookieResponse
-					: await authFetch("/api/auth/me", {
-						redirectOnUnauthorized: false,
-						signal: AbortSignal.timeout(5_000),
-					});
 				if (cancelled) return;
 
 				if (!response.ok) {
-					if (mode === "protected" && response.status === 401) router.replace("/login");
-					else setAuthorized(true);
+					if (response.status === 401) {
+						setState("denied");
+						return;
+					}
+					setState("authorized");
 					return;
 				}
 
 				const data = (await response.json()) as { hasMailboxes?: boolean; isSetup?: boolean; user?: { role?: string } };
-				if (mode === "public") {
-					router.replace("/inbox");
-					return;
-				}
 
 				if (requireMailbox && data.hasMailboxes === false && data.user?.role === "admin" && data.isSetup === false && pathname !== "/setup") {
 					router.replace("/setup");
@@ -55,9 +51,9 @@ export function AuthGuard({ children, mode = "protected", requireMailbox, requir
 					return;
 				}
 
-				setAuthorized(true);
+				setState("authorized");
 			} catch {
-				if (!cancelled) setAuthorized(true);
+				if (!cancelled) setState("authorized");
 			}
 		}
 
@@ -66,8 +62,20 @@ export function AuthGuard({ children, mode = "protected", requireMailbox, requir
 		return () => {
 			cancelled = true;
 		};
-	}, [mode, pathname, requireMailbox, requireRole, router]);
+	}, [pathname, requireMailbox, requireRole, router]);
 
-	if (mode === "public") return <>{children}</>;
-	return <LoadingTransition ready={authorized}>{children}</LoadingTransition>;
+	if (state === "denied") {
+		return (
+			<div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-3 px-6 text-center">
+				<p className="text-sm text-neutral-700">
+					No access — your Mailflare account is disabled. Ask an administrator, or sign out.
+				</p>
+				<a href="/cdn-cgi/access/logout" className="text-sm font-medium text-blue-600 hover:underline">
+					Sign out
+				</a>
+			</div>
+		);
+	}
+
+	return <LoadingTransition ready={state === "authorized"}>{children}</LoadingTransition>;
 }

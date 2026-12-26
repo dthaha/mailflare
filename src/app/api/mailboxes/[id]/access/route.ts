@@ -7,6 +7,7 @@ import { newId } from "@/lib/ids";
 import { mailboxAccessSchema } from "@/lib/validators";
 import type { MailboxAccessRouteParams } from "./types";
 import { getSharedMailboxForAdmin } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request, { params }: MailboxAccessRouteParams) {
 	const access = await requireTeamAdmin(request);
@@ -39,6 +40,8 @@ export async function GET(request: Request, { params }: MailboxAccessRouteParams
 }
 
 export async function POST(request: Request, { params }: MailboxAccessRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const access = await requireTeamAdmin(request);
 	if (access.error) return access.error;
 	const parsed = mailboxAccessSchema.safeParse(await request.json());
@@ -71,6 +74,8 @@ export async function POST(request: Request, { params }: MailboxAccessRouteParam
 }
 
 export async function DELETE(request: Request, { params }: MailboxAccessRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const access = await requireTeamAdmin(request);
 	if (access.error) return access.error;
 	const { id } = await params;

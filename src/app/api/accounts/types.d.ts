@@ -2,7 +2,6 @@ export type AccountListItem = {
 	id: string;
 	email: string;
 	name: string;
-	resetEmail: string | null;
 	role: "admin" | "user";
 	createdAt: Date;
 	hasAvatar?: boolean;
@@ -22,7 +21,6 @@ export type CreateAccountResult = {
 export type CreateUserAccountInput = {
 	username: string;
 	domainId: string;
-	password: string;
 	role: "admin" | "user";
 };
 

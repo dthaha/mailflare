@@ -6,6 +6,7 @@ import { getAvatarImageResponse, getOptimizedAvatarFiles, storeAvatarImages } fr
 import { avatarKeyFor } from "@/app/api/profile/avatar/utils";
 import type { AccountRouteParams } from "../types";
 import { getManagedAccount } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request, { params }: AccountRouteParams) {
 	const { id } = await params;
@@ -16,6 +17,8 @@ export async function GET(request: Request, { params }: AccountRouteParams) {
 }
 
 export async function POST(request: Request, { params }: AccountRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const { access, account } = await getManagedAccount(request, id);
 	if (access.error) return access.error;

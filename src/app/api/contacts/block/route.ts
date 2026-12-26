@@ -5,8 +5,11 @@ import { getEnv } from "@/lib/cloudflare";
 import { blockContact } from "@/lib/contacts/service";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import type { BlockContactRequest } from "./types";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await requireUser(env, request);
 	const body = (await request.json()) as BlockContactRequest;

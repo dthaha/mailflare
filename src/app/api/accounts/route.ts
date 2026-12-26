@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { mailboxes, users } from "@/db/schema";
-import { hashPassword } from "@/lib/auth/password";
 import { newId } from "@/lib/ids";
 import { createUserAccountSchema } from "@/lib/validators";
 import { ensureEmailRoutingRuleToWorker } from "@/lib/cloudflare-api";
@@ -15,6 +14,7 @@ import {
 	listAccountsForAdmin,
 	requireTeamAdmin,
 } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request) {
 	const access = await requireTeamAdmin(request);
@@ -26,6 +26,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const access = await requireTeamAdmin(request);
 	if (access.error) return access.error;
 
@@ -53,7 +55,9 @@ export async function POST(request: Request) {
 			.values({
 				id: userId,
 				email,
-				passwordHash: hashPassword(input.password),
+				// Pre-0044 `users.password_hash` is NOT NULL. Access owns sign-in, so
+				// no password can match this placeholder; it goes away with migration 0044.
+				passwordHash: "!access:" + crypto.randomUUID(),
 				name: username,
 				role: input.role,
 				createdByUserId: access.user!.id,
@@ -62,7 +66,6 @@ export async function POST(request: Request) {
 				id: users.id,
 				email: users.email,
 				name: users.name,
-				resetEmail: users.resetEmail,
 				role: users.role,
 				disabled: users.disabled,
 				createdAt: users.createdAt,

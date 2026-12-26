@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { AuthGuard } from "@/components/auth/auth-guard";
 import { hasAdminAccount } from "@/lib/auth/setup";
 import { getUserFromSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { getEnv } from "@/lib/cloudflare";
@@ -15,9 +14,5 @@ export default async function LoginPage() {
 	const user = await getUserFromSession(env, cookieStore.get(SESSION_COOKIE)?.value);
 	if (user && !user.disabled) redirect("/inbox");
 
-	return (
-		<AuthGuard mode="public">
-			<LoginClient />
-		</AuthGuard>
-	);
+	return <LoginClient />;
 }

@@ -14,6 +14,11 @@
 	// Routes).
 	"vars": {
 		"APP_URL": "https://mail.hafamily.tech",
+		// Cloudflare Access fronts the browser: the Worker verifies the Access JWT
+		// against the team's JWKS and this application's AUD tag (not a secret; it
+		// is inside every Access JWT).
+		"ACCESS_TEAM_DOMAIN": "https://hafamily-prod.cloudflareaccess.com",
+		"ACCESS_AUD": "28d2ba9a0bfaf752acc6845ab4755dbfb60d549dc229db6748514d78a8317569",
 	},
 	// Email Routing rules are configuration, not application state, so they are
 	// set by the operator in the dashboard instead of being reconciled on

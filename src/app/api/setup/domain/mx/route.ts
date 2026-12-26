@@ -5,6 +5,7 @@ import { hasConflictingMxRecords } from "@/lib/domains/mx-records";
 import { setupDomainSchema } from "@/lib/validators";
 import { readJsonBody } from "@/lib/http/request";
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 /**
  * Reports whether the domain already has MX records delivering mail somewhere
@@ -13,6 +14,8 @@ import { RequestBodyTooLargeError } from "@/lib/http/errors";
  * warning the operator has to act on themselves.
  */
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	if (await hasAdminAccount(env)) {
 		return NextResponse.json({ error: "Initial setup is already complete" }, { status: 403 });

@@ -4,7 +4,6 @@ import { getEnv } from "@/lib/cloudflare";
 import { getDb } from "@/db";
 import { mailboxes, users } from "@/db/schema";
 import { authenticateAdminApiKey, canManageAdminAccounts } from "@/lib/api/admin-auth";
-import { hashPassword } from "@/lib/auth/password";
 import { newId } from "@/lib/ids";
 import { createUserAccountSchema } from "@/lib/validators";
 import { ensureEmailRoutingRuleToWorker } from "@/lib/cloudflare-api";
@@ -40,7 +39,9 @@ export async function POST(request: Request) {
 		const [account] = await db.insert(users).values({
 			id: userId,
 			email,
-			passwordHash: hashPassword(parsed.data.password),
+			// Pre-0044 `users.password_hash` is NOT NULL. Access owns sign-in, so
+			// no password can match this placeholder; it goes away with migration 0044.
+			passwordHash: "!access:" + crypto.randomUUID(),
 			name: username,
 			role: parsed.data.role,
 			createdByUserId: auth.userId,

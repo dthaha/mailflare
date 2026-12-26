@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/cookies";
 import { getBranding, updateBranding } from "@/lib/branding/service";
 import { getEnv } from "@/lib/cloudflare";
 import { BRANDING_ICON_TYPES, isBrandingIcon, MAX_BRANDING_ICON_SIZE } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET() {
 	return NextResponse.json(await getBranding(getEnv()), {
@@ -12,6 +13,8 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	try {
 		assertAdmin(await requireUser(env, request));

@@ -9,6 +9,7 @@ import { sendEmail } from "@/lib/email/send";
 import { createCalendarInvitation } from "@/lib/calendar/utils";
 import type { CalendarEventInput } from "./types";
 import { normalizeCalendarColor } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request) {
 	const env = getEnv();
@@ -21,6 +22,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await requireUser(env, request);
 	const input = await request.json() as CalendarEventInput;

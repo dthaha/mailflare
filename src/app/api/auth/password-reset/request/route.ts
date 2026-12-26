@@ -6,12 +6,15 @@ import { verifyTurnstileToken } from "@/lib/auth/turnstile";
 import { readJsonBody } from "@/lib/http/request";
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
 import { requestPasswordReset } from "@/lib/auth/password-reset";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 /**
  * Always answers 200 once the input is well-formed, whether or not the
  * account exists or has a recovery address, so the form reveals nothing.
  */
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	let body: unknown;
 	try {

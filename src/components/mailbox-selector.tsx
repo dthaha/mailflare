@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { CalendarDays, Check, LogOut, Settings, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
@@ -113,7 +113,6 @@ function MailboxAccountRow({ mailbox, unread, avatarUrl, onSelect }: MailboxAcco
 export function MailboxSelector() {
 	const { selectedMailbox, setSelectedMailbox, mailboxes, isLoading } = useSelectedMailbox();
 	const pathname = usePathname();
-	const router = useRouter();
 	const [open, setOpen] = useState(false);
 	const [user, setUser] = useState<MailboxSelectorUser | null>(null);
 	const [hasAvatar, setHasAvatar] = useState(false);
@@ -206,10 +205,8 @@ export function MailboxSelector() {
 	const adminActive = isAdminPath(pathname);
 
 	async function logout() {
-		await logoutClientSession();
 		setOpen(false);
-		router.replace("/login");
-		router.refresh();
+		await logoutClientSession();
 	}
 
 	return (

@@ -11,6 +11,7 @@ import { tracksAccountIdentity } from "@/lib/profile/identity-utils";
 import { syncPersonalIdentity } from "@/lib/profile/sync";
 import type { MailboxAvatarRouteParams } from "./types";
 import { mailboxAvatarKeyFor } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function GET(request: Request, { params }: MailboxAvatarRouteParams) {
 	const { id } = await params;
@@ -43,6 +44,8 @@ export async function GET(request: Request, { params }: MailboxAvatarRouteParams
 }
 
 export async function POST(request: Request, { params }: MailboxAvatarRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const env = getEnv();
 	const user = await requireUser(env, request);

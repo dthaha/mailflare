@@ -9,8 +9,11 @@ import { getImportMessageUserId } from "@/lib/import/destination";
 import { importMessagesToMailbox } from "@/lib/import/service";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { parseImportForm } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const user = await requireUser(env, request);
 	let input: Awaited<ReturnType<typeof parseImportForm>>;

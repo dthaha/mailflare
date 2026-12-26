@@ -8,8 +8,7 @@ import { processOutboundQueue, type OutboundQueueMessage } from "./src/lib/email
 import { isInboundQueueMessage, isWebhookRetryMessage } from "./worker-utils";
 import { processWebhookRetry, type WebhookRetryMessage } from "./src/lib/email/webhooks";
 import { resolveIncomingMail, forwardMessage } from "./src/lib/email/incoming";
-import { getUserFromSession } from "./src/lib/auth/session";
-import { getSessionTokenFromRequest } from "./src/lib/realtime/utils";
+import { getAccessUser } from "./src/lib/auth/access";
 import { inboundAttachmentLimitReasonFromRaw } from "./src/lib/email/inbound-attachments";
 import { hasValidSessionMutationOrigin } from "./src/lib/auth/origin";
 import {
@@ -32,7 +31,7 @@ export default {
 				return new Response("Invalid origin", { status: 403 });
 			}
 
-			const user = await getUserFromSession(env, getSessionTokenFromRequest(request));
+			const user = await getAccessUser(env, request);
 			if (!user || user.disabled) {
 				return new Response("Unauthorized", { status: 401 });
 			}

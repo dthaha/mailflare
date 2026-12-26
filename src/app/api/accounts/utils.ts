@@ -15,7 +15,6 @@ export function listAccountsForAdmin(db: Db) {
 			id: users.id,
 			email: users.email,
 			name: users.name,
-			resetEmail: users.resetEmail,
 			role: users.role,
 			disabled: users.disabled,
 			avatarKey: users.avatarKey,
@@ -48,7 +47,6 @@ export function accountListItemFromUser(user: {
 	id: string;
 	email: string;
 	name: string;
-	resetEmail: string | null;
 	role: "admin" | "user";
 	disabled: boolean;
 	avatarKey?: string | null;
@@ -59,7 +57,6 @@ export function accountListItemFromUser(user: {
 		id: user.id,
 		email: user.email,
 		name: user.name,
-		resetEmail: user.resetEmail,
 		role: user.role,
 		disabled: user.disabled,
 		hasAvatar: !!user.avatarKey,

@@ -20,7 +20,6 @@ await build({
 			export { createAgentChatStream } from "./src/lib/agent/chat.ts";
 			export { runEmailTool } from "./src/lib/agent/tools.ts";
 			export { requestAgentSend } from "./src/lib/agent/approvals/utils.ts";
-			export { createSession } from "./src/lib/auth/session.ts";
 			export { POST as postAgentChat } from "./src/app/api/agent/chat/route.ts";
 		`,
 		resolveDir: root,
@@ -39,7 +38,7 @@ await build({
 	},
 	logLevel: "silent",
 });
-const { createAgentChatStream, runEmailTool, requestAgentSend, createSession, postAgentChat } = await import(pathToFileURL(join(bundleDirectory, "entry.mjs")).href);
+const { createAgentChatStream, runEmailTool, requestAgentSend, postAgentChat } = await import(pathToFileURL(join(bundleDirectory, "entry.mjs")).href);
 
 test("assistant reads mail, creates an editable reply draft, and invokes tools through chat", async (t) => {
 	t.after(() => rmSync(bundleDirectory, { recursive: true, force: true }));
@@ -77,7 +76,7 @@ test("assistant reads mail, creates an editable reply draft, and invokes tools t
 	t.after(() => server.close());
 	const address = server.address();
 	const env = { DB: database, BUCKET: { get: async () => null, delete: async () => {} }, AI_BASE_URL: `http://127.0.0.1:${address.port}/v1`, AI_API_KEY: "test-key", AI_MODEL: "test-model" };
-	Object.assign(testEnv, env);
+	Object.assign(testEnv, env, { ACCESS_DEV_EMAIL: "owner@example.com" });
 	const context = { env, user: { id: "user-1", email: "owner@example.com", role: "user" }, mailboxId: "mailbox-1", origin: "chat" };
 
 	const listed = await runEmailTool(context, "list_emails", { folder: "inbox", limit: 20 });
@@ -130,8 +129,7 @@ test("assistant reads mail, creates an editable reply draft, and invokes tools t
 	const draftEvents = (await new Response(drafted.stream).text()).trim().split("\n").map((line) => JSON.parse(line));
 	assert.ok(draftEvents.some((event) => event.type === "tool" && event.name === "draft_reply" && event.state === "complete" && event.result.draftId));
 	assert.equal(database.db.prepare("SELECT count(*) AS count FROM agent_send_approvals").get().count, 0);
-	const token = await createSession(env, "user-1");
-	const request = new Request("http://mailflare.local/api/agent/chat", { method: "POST", headers: { Origin: "http://mailflare.local", Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ mailboxId: "mailbox-1", text: "What arrived in my inbox?" }) });
+	const request = new Request("http://mailflare.local/api/agent/chat", { method: "POST", headers: { Origin: "http://mailflare.local", "Content-Type": "application/json" }, body: JSON.stringify({ mailboxId: "mailbox-1", text: "What arrived in my inbox?" }) });
 	const routeResponse = await postAgentChat(request);
 	assert.equal(routeResponse.status, 200);
 	const routeEvents = (await routeResponse.text()).trim().split("\n").map((line) => JSON.parse(line));

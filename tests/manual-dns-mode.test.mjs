@@ -84,3 +84,106 @@ test("mail for an unresolved recipient is rejected before anything is stored", (
 		"the reject must be gated on !decision, not on the block-rule decision.action check",
 	);
 });
+
+test("the Access JWT is verified, not just decoded", () => {
+	const src = read("src/lib/auth/access.ts");
+	// Framework-free: route handlers, server components and worker.ts all import this.
+	assert.doesNotMatch(src, /from "next\/headers"/);
+	assert.match(src, /Cf-Access-Jwt-Assertion/);
+	assert.match(src, /CF_Authorization/);
+	assert.match(src, /crypto\.subtle\.verify/);
+	assert.match(src, /RSASSA-PKCS1-v1_5/);
+	assert.match(src, /ACCESS_TEAM_DOMAIN/);
+	assert.match(src, /ACCESS_AUD/);
+	assert.match(src, /ACCESS_DEV_EMAIL/);
+	assert.match(src, /process\.env\.NODE_ENV === "production"/);
+	assert.match(src, /\biss\b/);
+	assert.match(src, /\baud\b/);
+	assert.match(src, /\bexp\b/);
+	assert.match(src, /\bnbf\b/);
+	assert.match(src, /\btype\b/);
+	assert.match(src, /"app"/);
+	assert.match(src, /\bemail\b/);
+	assert.doesNotMatch(src, /Cf-Access-Authenticated-User-Email/, "the unsigned email header is never trusted");
+	assert.doesNotMatch(src, /SKIP_AUTH|BYPASS_ACCESS/);
+});
+
+test("the browser gate reads Access instead of the session cookie", () => {
+	const src = read("src/lib/auth/cookies.ts");
+	assert.doesNotMatch(src, /ep_session/);
+	assert.doesNotMatch(src, /getUserFromSession/);
+	assert.doesNotMatch(src, /SESSION_COOKIE/);
+	assert.match(src, /getAccessUser/);
+	assert.match(src, /export async function requireUser\(env: CloudflareEnv, request\?: Request\)/);
+});
+
+test("the realtime WebSocket authenticates through Access", () => {
+	const src = read("worker.ts");
+	assert.match(src, /getAccessUser\(env, request\)/);
+	assert.doesNotMatch(src, /getUserFromSession/);
+	assert.doesNotMatch(src, /getSessionTokenFromRequest/);
+	assert.doesNotMatch(src, /ep_session/);
+	const realtimeUtils = read("src/lib/realtime/utils.ts");
+	assert.doesNotMatch(realtimeUtils, /getSessionTokenFromRequest/);
+	assert.doesNotMatch(realtimeUtils, /ep_session/);
+});
+
+test("Access config is explicit in wrangler.jsonc and env.d.ts", () => {
+	const wrangler = read("wrangler.jsonc");
+	assert.match(wrangler, /"ACCESS_TEAM_DOMAIN"\s*:\s*"https:\/\/hafamily-prod\.cloudflareaccess\.com"/);
+	assert.match(wrangler, /"ACCESS_AUD"\s*:\s*"28d2ba9a0bfaf752acc6845ab4755dbfb60d549dc229db6748514d78a8317569"/);
+	const env = read("env.d.ts");
+	assert.match(env, /ACCESS_TEAM_DOMAIN\?: string/);
+	assert.match(env, /ACCESS_AUD\?: string/);
+	assert.match(env, /ACCESS_DEV_EMAIL\?: string/);
+	assert.match(read(".dev.vars.example"), /ACCESS_DEV_EMAIL/);
+	assert.doesNotMatch(read("package.json"), /"jose"/, "the Access verification stays on WebCrypto");
+});
+
+function apiRouteFiles(dir = "src/app/api", found = []) {
+	for (const entry of readdirSync(join(root, dir))) {
+		const relative = join(dir, entry).split("\\").join("/");
+		if (statSync(join(root, relative)).isDirectory()) apiRouteFiles(relative, found);
+		else if (entry === "route.ts") found.push(relative);
+	}
+	return found;
+}
+
+function expandRouteSource(file) {
+	let src = read(file);
+	const dir = dirname(file);
+	const reexport = /export\s*\{[^}]*\}\s*from\s*"(\.[^"]+)"/g;
+	let match;
+	while ((match = reexport.exec(src))) {
+		try {
+			src += `\n${read(join(dir, `${match[1]}.ts`))}`;
+		} catch {
+			// A dangling re-export stays a compile error; the source scan only enforces the guard.
+		}
+	}
+	return src;
+}
+
+test("every browser mutating API route enforces a same-origin CSRF check", () => {
+	// API-key routes (/api/v1/**) do not use the Access cookie and have their own auth.
+	const mutatingRoute = /export\s+(?:async\s+)?function\s+(POST|PUT|PATCH|DELETE)\b/;
+	const reexportingMutation = /export\s*\{[^}]*\b(POST|PUT|PATCH|DELETE)\b[^}]*\}\s*from\s*"/;
+	const offenders = [];
+	for (const file of apiRouteFiles()) {
+		if (file.startsWith("src/app/api/v1/")) continue;
+		const routeSource = read(file);
+		if (!mutatingRoute.test(routeSource) && !reexportingMutation.test(routeSource)) continue;
+		if (!/hasValidSessionMutationOrigin|requireSameOrigin/.test(expandRouteSource(file))) {
+			offenders.push(file);
+		}
+	}
+	assert.deepEqual(offenders, [], `these mutating routes have no same-origin check: ${offenders.join(", ")}`);
+});
+
+test("the origin guard does not trust a Bearer token", () => {
+	const src = read("src/lib/auth/origin.ts");
+	assert.doesNotMatch(src, /headers\.get\("Authorization"\)/);
+	assert.doesNotMatch(src, /Bearer/);
+	assert.match(src, /export function requireSameOrigin\(request: Request\)/);
+	assert.match(src, /Sec-Fetch-Site/);
+});

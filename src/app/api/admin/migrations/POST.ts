@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { applyPendingMigrations } from "@/lib/migrations/service";
+import { requireSameOrigin } from "@/lib/auth/origin";
 import { authorizeMigrationRequest } from "./utils";
 
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const authorization = await authorizeMigrationRequest(request);
 	if ("error" in authorization) return authorization.error;
 

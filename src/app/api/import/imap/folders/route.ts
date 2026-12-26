@@ -6,8 +6,11 @@ import { readJsonBody } from "@/lib/http/request";
 import { listImapFolders } from "@/lib/import/imap";
 import type { ImapFolderListRequest } from "./types";
 import { parseImapFolderListRequest } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	await requireUser(env, request);
 	let input: ReturnType<typeof parseImapFolderListRequest>;

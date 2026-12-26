@@ -1,4 +1,3 @@
-import { clearClientSessionToken } from "@/lib/auth/client";
 import type {
 	DomainSetupResult,
 	MxCheckResult,
@@ -76,6 +75,5 @@ export async function submitRegistration(
 	});
 
 	const data = (await res.json()) as RegisterResult;
-	if (res.ok) clearClientSessionToken();
 	return { ok: res.ok, data };
 }

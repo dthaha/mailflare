@@ -13,6 +13,7 @@ import {
 	toRuleColumns,
 } from "@/lib/domains/routing-rules";
 import type { DomainRoutingRuleRouteParams } from "./types";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 /** Loads a domain-scope rule the caller is allowed to administer. */
 async function loadRule(request: Request, id: string) {
@@ -40,6 +41,8 @@ async function loadRule(request: Request, id: string) {
 }
 
 export async function PATCH(request: Request, { params }: DomainRoutingRuleRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const loaded = await loadRule(request, id);
 	if (loaded.error) return loaded.error;
@@ -65,6 +68,8 @@ export async function PATCH(request: Request, { params }: DomainRoutingRuleRoute
 }
 
 export async function DELETE(request: Request, { params }: DomainRoutingRuleRouteParams) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { id } = await params;
 	const loaded = await loadRule(request, id);
 	if (loaded.error) return loaded.error;

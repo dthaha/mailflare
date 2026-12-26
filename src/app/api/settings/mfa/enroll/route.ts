@@ -5,9 +5,12 @@ import { readJsonBody } from "@/lib/http/request";
 import { verifyPassword } from "@/lib/auth/password";
 import { beginMfaEnrollment } from "@/lib/auth/mfa";
 import { mfaEnrollSchema } from "@/lib/validators";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 /** Re-checks the password, then returns a new secret with its QR code. */
 export async function POST(request: Request) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const env = getEnv();
 	const auth = await requireSessionUser(env, request);
 	if (auth.error) return auth.error;

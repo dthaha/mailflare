@@ -4,11 +4,14 @@ import { getCurrentUser } from "@/lib/auth/cookies";
 import { updateMessageStatusForUser } from "@/lib/user";
 import type { MessageStatusPayload } from "./types";
 import { isAllowedMessageStatus } from "./utils";
+import { requireSameOrigin } from "@/lib/auth/origin";
 
 export async function POST(
 	request: Request,
 	{ params }: { params: Promise<{ messageId: string }> },
 ) {
+	const originError = requireSameOrigin(request);
+	if (originError) return originError;
 	const { messageId } = await params;
 	const env = getEnv();
 	const user = await getCurrentUser(env, request);
