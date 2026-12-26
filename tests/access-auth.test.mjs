@@ -410,7 +410,6 @@ test("getAccessUser runs pending migrations lazily and makes the first user admi
 	assert.equal(user.email, "owner@example.com");
 	assert.equal(user.role, "admin");
 	assert.equal(user.name, "owner");
-	assert.match(user.passwordHash, /^!access:/);
 	assert.equal(database.db.prepare("SELECT count(*) AS count FROM users").get().count, 1);
 	assert.equal(database.db.prepare("SELECT action FROM audit_logs WHERE action = 'auth.login'").get()?.action, "auth.login");
 
@@ -453,10 +452,10 @@ test("getAccessUser rejects a disabled user and returns an enabled existing row"
 	});
 	const database = await openDatabase(t);
 	database.db.exec(`
-		INSERT INTO users (id, email, password_hash, name, role, disabled, created_at)
-		VALUES ('usr_disabled', 'disabled@example.com', 'hash', 'Disabled', 'user', 1, 1);
-		INSERT INTO users (id, email, password_hash, name, role, disabled, created_at)
-		VALUES ('usr_enabled', 'enabled@example.com', 'hash', 'Enabled', 'user', 0, 1);
+		INSERT INTO users (id, email, name, role, disabled, created_at)
+		VALUES ('usr_disabled', 'disabled@example.com', 'Disabled', 'user', 1, 1);
+		INSERT INTO users (id, email, name, role, disabled, created_at)
+		VALUES ('usr_enabled', 'enabled@example.com', 'Enabled', 'user', 0, 1);
 	`);
 
 	const env = { DB: database, ACCESS_DEV_EMAIL: "disabled@example.com" };
@@ -466,4 +465,21 @@ test("getAccessUser rejects a disabled user and returns an enabled existing row"
 	const enabled = await getAccessUser(env, accessRequest());
 	assert.equal(enabled.id, "usr_enabled");
 	assert.equal(database.db.prepare("SELECT count(*) AS count FROM users").get().count, 2);
+});
+
+test("migration 0044 leaves users with the 12 Access-only columns and drops the auth tables", async (t) => {
+	const database = await openDatabase(t);
+	const columns = database.db.prepare("PRAGMA table_info(users)").all().map((column) => column.name);
+	assert.deepEqual(columns.sort(), [
+		"avatar_key", "can_manage_mailboxes", "created_at", "created_by_user_id",
+		"disabled", "email", "forwarding_email", "id", "keyboard_shortcuts_enabled",
+		"name", "role", "spam_protection_enabled",
+	]);
+	for (const table of ["sessions", "password_reset_tokens", "mfa_recovery_codes", "login_challenges"]) {
+		assert.equal(
+			database.db.prepare("SELECT count(*) AS count FROM sqlite_master WHERE type = 'table' AND name = ?").get(table).count,
+			0,
+			`${table} must be dropped`,
+		);
+	}
 });

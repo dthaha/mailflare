@@ -8,10 +8,9 @@
 		"nodejs_compat",
 		"global_fetch_strictly_public"
 	],
-	// Public origin of this install. Links in email, password resets, JMAP and
-	// the MCP host check use it; the custom domain is attached to this Worker
-	// in Cloudflare (Workers & Pages -> mailflare -> Settings -> Domains &
-	// Routes).
+	// Public origin of this install. Links in email, JMAP and the MCP host check
+	// use it; the custom domain is attached to this Worker in Cloudflare
+	// (Workers & Pages -> mailflare -> Settings -> Domains & Routes).
 	"vars": {
 		"APP_URL": "https://mail.hafamily.tech",
 		// Cloudflare Access fronts the browser: the Worker verifies the Access JWT
@@ -59,14 +58,6 @@
 		"crons": ["0 2 * * *", "*/5 * * * *"],
 	},
 	"ratelimits": [
-		{
-			"name": "LOGIN_RATE_LIMIT",
-			"namespace_id": "1001",
-			"simple": {
-				"limit": 20,
-				"period": 60,
-			},
-		},
 		{
 			"name": "AGENT_RATE_LIMIT",
 			"namespace_id": "1002",

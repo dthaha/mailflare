@@ -202,9 +202,6 @@ export async function getAccessUser(
 			email,
 			name,
 			role: firstAdmin ? "admin" : "user",
-			// Pre-0044 `users.password_hash` is NOT NULL. Access owns sign-in, so no
-			// password can ever match this placeholder; it goes away with migration 0044.
-			passwordHash: "!access:" + crypto.randomUUID(),
 		})
 		.onConflictDoNothing();
 

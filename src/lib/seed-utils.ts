@@ -7,7 +7,6 @@ import {
 	outboundJobs,
 	users,
 } from "@/db/schema";
-import { hashPassword } from "@/lib/auth/password";
 import { upsertContactFromAddress } from "@/lib/contacts/service";
 import { buildSnippet } from "@/lib/email/parse";
 import { newId } from "@/lib/ids";
@@ -19,7 +18,6 @@ import type {
 
 export const demoCredentials = {
 	email: "admin@example.com",
-	password: "demo-password-change-me",
 };
 
 const demoDomain = "example.com";
@@ -237,7 +235,6 @@ export async function ensureDemoUser(env: CloudflareEnv) {
 	await db.insert(users).values({
 		id,
 		email: demoCredentials.email,
-		passwordHash: hashPassword(demoCredentials.password),
 		name: "Demo User",
 	});
 

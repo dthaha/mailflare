@@ -42,27 +42,6 @@ export const sendEmailSchema = z.object({
 		.optional(),
 });
 
-export const registerSchema = z.object({
-	email: z.string().email(),
-	password: z.string().min(8),
-	name: z.string().min(1),
-});
-
-export const firstRunRegisterSchema = z.object({
-	domain: z.string().min(3),
-	enableSending: z.boolean().optional(),
-	replaceMxRecords: z.boolean().optional(),
-	username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
-	password: z.string().min(8),
-	resetEmail: z.string().email(),
-});
-
-export const primaryDomainRegisterSchema = z.object({
-	username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
-	password: z.string().min(8),
-	resetEmail: z.string().email(),
-});
-
 export const setupDomainSchema = z.object({
 	hostname: z.string().min(3),
 });
@@ -72,38 +51,6 @@ export const addDomainSchema = z.object({
 	enableRouting: z.boolean().optional(),
 	enableSending: z.boolean().optional(),
 	replaceMxRecords: z.boolean().optional(),
-});
-
-export const loginSchema = z.object({
-	email: z.string().email(),
-	password: z.string().min(1),
-});
-
-export const passwordResetRequestSchema = z.object({
-	email: z.string().trim().email(),
-});
-
-export const passwordResetConfirmSchema = z.object({
-	token: z.string().min(8).max(200),
-	password: z.string().min(8).max(128),
-});
-
-export const mfaVerifySchema = z.object({
-	challengeToken: z.string().min(8).max(200),
-	code: z.string().trim().min(6).max(32),
-});
-
-export const mfaEnrollSchema = z.object({
-	password: z.string().min(1),
-});
-
-export const mfaConfirmSchema = z.object({
-	code: z.string().trim().min(6).max(12),
-});
-
-export const mfaDisableSchema = z.object({
-	password: z.string().min(1),
-	code: z.string().trim().min(6).max(32),
 });
 
 export const domainSchema = z.object({
@@ -129,31 +76,10 @@ export const updateManagedAccountSchema = z.object({
 	),
 });
 
-export const createAccountSchema = z.object({
-	domainId: z.string().min(1),
-	username: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
-	password: z.string().min(8),
-	name: z.string().trim().min(1).max(100).optional(),
-	resetEmail: z.preprocess(
-		(value) => (typeof value === "string" ? value.trim() : value),
-		z.string().email().or(z.literal("")).optional().transform((value) => value || null),
-	),
-});
-
 export const createUserAccountSchema = z.object({
 	username: z.string().trim().min(1).max(64).regex(/^[a-zA-Z0-9._%+-]+$/),
 	domainId: z.string().min(1),
 	role: z.enum(["admin", "user"]).default("user"),
-});
-
-export const updateAccountSchema = z.object({
-	email: z.string().email().optional(),
-	name: z.string().trim().min(1).max(100),
-	disabled: z.boolean().optional(),
-	password: z.preprocess(
-		(value) => (typeof value === "string" ? value.trim() : value),
-		z.string().min(8).or(z.literal("")).optional().transform((value) => value || null),
-	),
 });
 
 export const mailboxAccessSchema = z.object({
@@ -219,11 +145,6 @@ export const updateShortcutsSettingsSchema = z.object({
 
 export const updateSpamSettingsSchema = z.object({
 	enabled: z.boolean(),
-});
-
-export const changePasswordSchema = z.object({
-	currentPassword: z.string().min(1),
-	newPassword: z.string().min(8).max(128),
 });
 
 export const routingRuleSchema = z.object({

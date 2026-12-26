@@ -13,10 +13,6 @@ export const settingsNavSections: SettingsNavSection[] = [
 				label: "Inbox",
 			},
 			{
-				href: "/settings/security",
-				label: "Security",
-			},
-			{
 				href: "/settings/api-keys",
 				label: "API keys",
 			},

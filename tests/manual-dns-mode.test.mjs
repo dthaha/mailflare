@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -186,4 +186,95 @@ test("the origin guard does not trust a Bearer token", () => {
 	assert.doesNotMatch(src, /Bearer/);
 	assert.match(src, /export function requireSameOrigin\(request: Request\)/);
 	assert.match(src, /Sec-Fetch-Site/);
+});
+
+test("browser auth is Cloudflare Access only", () => {
+	const banned = [
+		/\bep_session\b/,
+		/\bpassword_hash\b/,
+		/\bpasswordHash\b/,
+		/@\/lib\/auth\/(password|session|mfa|totp|login-challenge|password-reset|password-reset-utils|recovery-codes|rate-limit|turnstile)\b/,
+	];
+	const offenders = sourceFiles().flatMap((file) => {
+		const text = read(file);
+		return banned.filter((pattern) => pattern.test(text)).map((pattern) => `${file} matches ${pattern}`);
+	});
+	assert.deepEqual(offenders, []);
+});
+
+test("bcryptjs is only imported for API key hashing", () => {
+	const importsBcrypt = /from\s+["']bcryptjs["']|require\(["']bcryptjs["']\)/;
+	const offenders = sourceFiles().filter((file) => importsBcrypt.test(read(file)) && file !== "src/lib/api-keys.ts");
+	assert.deepEqual(offenders, []);
+});
+
+test("local auth routes, pages and dead auth modules stay deleted", () => {
+	for (const path of [
+		"src/app/api/auth/login",
+		"src/app/api/auth/logout",
+		"src/app/api/auth/register",
+		"src/app/api/auth/mfa",
+		"src/app/api/auth/password-reset",
+		"src/app/api/settings/password",
+		"src/app/api/settings/mfa",
+		"src/app/api/setup",
+		"src/app/(auth)/login",
+		"src/app/(auth)/register",
+		"src/app/(auth)/forgot-password",
+		"src/app/(auth)/reset-password",
+		"src/app/(settings)/settings/security",
+		"src/components/auth/turnstile.tsx",
+		"src/lib/auth/password.ts",
+		"src/lib/auth/session.ts",
+		"src/lib/auth/mfa.ts",
+		"src/lib/auth/totp.ts",
+		"src/lib/auth/login-challenge.ts",
+		"src/lib/auth/password-reset.ts",
+		"src/lib/auth/recovery-codes.ts",
+		"src/lib/auth/rate-limit.ts",
+		"src/lib/auth/turnstile.ts",
+		"src/lib/email/system-mail.ts",
+	]) {
+		assert.equal(existsSync(join(root, path)), false, `${path} must not come back`);
+	}
+});
+
+test("Access config is explicit and Turnstile/login limiter are gone", () => {
+	const wrangler = read("wrangler.jsonc");
+	assert.match(wrangler, /"ACCESS_TEAM_DOMAIN"\s*:\s*"https:\/\/hafamily-prod\.cloudflareaccess\.com"/);
+	assert.match(wrangler, /"ACCESS_AUD"\s*:\s*"28d2ba9a0bfaf752acc6845ab4755dbfb60d549dc229db6748514d78a8317569"/);
+	assert.doesNotMatch(wrangler, /LOGIN_RATE_LIMIT/);
+	assert.doesNotMatch(wrangler, /TURNSTILE/);
+	const env = read("env.d.ts");
+	assert.match(env, /ACCESS_TEAM_DOMAIN\?: string/);
+	assert.match(env, /ACCESS_AUD\?: string/);
+	assert.doesNotMatch(env, /TURNSTILE_SECRET_KEY/);
+	assert.doesNotMatch(env, /LOGIN_RATE_LIMIT/);
+	const pkg = read("package.json");
+	assert.doesNotMatch(pkg, /"qrcode"|"@types\/qrcode"|TURNSTILE/);
+	assert.doesNotMatch(read("src/lib/security/headers.ts"), /challenges\.cloudflare\.com/);
+});
+
+test("backup lists match the Access-only schema", () => {
+	for (const file of ["src/lib/backups/export.ts", "src/lib/backups/table-groups.ts", "src/lib/backups/types.d.ts"]) {
+		const src = read(file);
+		for (const table of ["sessions", "password_reset_tokens", "mfa_recovery_codes", "login_challenges"]) {
+			assert.doesNotMatch(src, new RegExp(`["']${table}["']`), `${file} still lists ${table}`);
+		}
+	}
+	assert.match(read("src/lib/backups/legacy-tables.ts"), /sessions/);
+	assert.match(read("src/lib/backups/legacy-tables.ts"), /LEGACY_BACKUP_TABLES/);
+	const schema = read("src/db/schema/index.ts");
+	assert.doesNotMatch(schema, /passwordHash|password_hash|totpSecret|totpEnabled|resetEmail/);
+	const migration = read("drizzle/migrations/0044_access_only_auth.sql");
+	assert.match(migration, /DROP TABLE `sessions`/);
+	assert.match(migration, /DROP TABLE `password_reset_tokens`/);
+	assert.match(migration, /DROP TABLE `mfa_recovery_codes`/);
+	assert.match(migration, /DROP TABLE `login_challenges`/);
+	assert.match(migration, /ALTER TABLE `users` DROP COLUMN `password_hash`/);
+	assert.match(migration, /ALTER TABLE `users` DROP COLUMN `reset_email`/);
+	assert.match(migration, /ALTER TABLE `users` DROP COLUMN `totp_secret`/);
+	assert.match(migration, /ALTER TABLE `users` DROP COLUMN `totp_enabled`/);
+	assert.match(migration, /ALTER TABLE `users` DROP COLUMN `totp_confirmed_at`/);
+	assert.doesNotMatch(migration, /CREATE TABLE|DROP TABLE `users`/, "users is altered in place, not rebuilt");
 });

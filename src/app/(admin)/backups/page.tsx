@@ -98,7 +98,7 @@ export default function BackupsPage() {
   const download = useMutation({ mutationFn: downloadBackup });
   const restore = useMutation({
     mutationFn: restoreBackup,
-    onSuccess: () => window.location.assign("/login"),
+    onSuccess: () => window.location.assign("/inbox"),
   });
   const error =
     backups.error ||

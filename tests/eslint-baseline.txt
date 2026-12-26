@@ -11,9 +11,9 @@
 #   ln -s <repo>/node_modules <scratch>/mf-upstream/node_modules
 #   cd <scratch>/mf-upstream && ./node_modules/.bin/eslint . --format json
 #
-# Upstream reports 63 errors (136 problems) and the fork reports 62, so "eslint
+# Upstream reports 63 errors (136 problems) and the fork reports 60, so "eslint
 # exits 0" can never be true without editing upstream code — hence a baseline
-# here, the same one-way delta the typecheck gate uses. Those 62 are nearly all
+# here, the same one-way delta the typecheck gate uses. Those 60 are nearly all
 # React Compiler rules (react-hooks/set-state-in-effect, react-hooks/refs,
 # react-hooks/purity) that upstream ships broken. Warnings are never fatal, but
 # a problem that was a warning and is now an error has a different severity and
@@ -27,8 +27,6 @@ src/app/(admin)/branding/page.tsx	react-hooks/set-state-in-effect	error	Error: C
 src/app/(admin)/mailboxes/[id]/MailboxAvatarForm.tsx	react-hooks/set-state-in-effect	error	Error: Calling setState synchronously within an effect can trigger cascading renders
 src/app/(admin)/mailboxes/[id]/page.tsx	react-hooks/set-state-in-effect	error	Error: Calling setState synchronously within an effect can trigger cascading renders
 src/app/(admin)/mailboxes/page.tsx	react-hooks/set-state-in-effect	error	Error: Calling setState synchronously within an effect can trigger cascading renders
-src/app/(auth)/register/register-client.tsx	react-hooks/set-state-in-effect	error	Error: Calling setState synchronously within an effect can trigger cascading renders
-src/app/(auth)/register/register-client.tsx	react/no-unescaped-entities	error	`'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`.
 src/app/(dashboard)/calendar/page.tsx	react-hooks/set-state-in-effect	error	Error: Calling setState synchronously within an effect can trigger cascading renders
 src/app/(dashboard)/dashboard-state.ts	react-hooks/set-state-in-effect	error	Error: Calling setState synchronously within an effect can trigger cascading renders
 src/app/(dashboard)/inbox/[messageId]/page.tsx	react-hooks/set-state-in-effect	error	Error: Calling setState synchronously within an effect can trigger cascading renders

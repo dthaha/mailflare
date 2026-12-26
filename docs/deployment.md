@@ -26,18 +26,16 @@ The Worker name must remain `mailflare` (or set `EMAIL_WORKER_NAME` to whatever 
 
 None. The Worker needs its bindings from `wrangler.jsonc` and nothing else; D1 migrations are applied through the `DB` binding during setup.
 
-Optional runtime values are documented in `.dev.vars.example` (Turnstile for the registration form, a GitHub token for the in-dashboard updater, a model override for the assistant).
+Optional runtime values are documented in `.dev.vars.example` (a GitHub token for the in-dashboard updater, a model override for the assistant, and `ACCESS_DEV_EMAIL` for local development).
 
 There is no app token to paste. Make sure the domain uses Cloudflare DNS, since Email Routing requires it, and note that Email Routing and another mail provider cannot share the same MX records — whoever owns them wins.
 
 ## Step 2: Complete mailflare setup
 
 1. Open the URL of the deployed `mailflare` Worker.
-2. Go to `/setup` if Mailflare does not take you there automatically.
-3. Let Mailflare check the required Cloudflare configuration and initialize the empty D1 database.
-4. Create the first admin account when prompted.
-
-Setup applies the committed migrations through the Worker's D1 binding before creating the first admin account.
+2. Sign in through Cloudflare Access when prompted. Configure the Access application on the Worker's hostname (or `mailflare.dha02.workers.dev`) and set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in `wrangler.jsonc`; keep `/api/v1/*`, `/jmap`, `/jmap/*`, `/.well-known/jmap` and `/mcp` public so API-key clients bypass Access.
+3. The first Access-authenticated request applies the committed migrations through the Worker's D1 binding and creates the first `users` row as `admin`; later identities become `user` rows.
+4. Go to `/setup` if Mailflare does not take you there automatically; onboarding connects the primary domain and the first mailbox. There is no local registration or password form.
 
 ## Step 3: Connect your primary domain and create an account
 

@@ -1,11 +1,10 @@
 const csp = [
 	"default-src 'self'",
-	"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
+	"script-src 'self' 'unsafe-inline' 'unsafe-eval'",
 	"style-src 'self' 'unsafe-inline'",
 	"img-src 'self' data: blob: https:",
 	"font-src 'self' data:",
-	"connect-src 'self' ws: wss: https://challenges.cloudflare.com",
-	"frame-src https://challenges.cloudflare.com",
+	"connect-src 'self' ws: wss:",
 	"object-src 'none'",
 	"base-uri 'self'",
 	"form-action 'self'",

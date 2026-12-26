@@ -26,12 +26,6 @@
       "CF_TOKEN": {
         "description": "Runtime Cloudflare API token used by Mailflare onboarding to call the Zones, DNS, and Email Routing APIs. Cloudflare's deploy/build token is not passed to the app, so create this separately at https://dash.cloudflare.com/profile/api-tokens with `Zone Read`, `DNS Edit`, `Email Routing Edit`, and `Email Routing Rules Write` permissions for the zones you will connect. Add `Email Sending Edit` to enable outbound mail. Paste only the token secret value, without `Bearer`."
       },
-      "TURNSTILE_SECRET_KEY": {
-        "description": "Cloudflare Turnstile secret key used to verify login and first-run registration challenges. Pair with NEXT_PUBLIC_TURNSTILE_SITE_KEY at build time."
-      },
-      "NEXT_PUBLIC_TURNSTILE_SITE_KEY": {
-        "description": "Cloudflare Turnstile public site key used by the login and first-run registration widgets."
-      },
       "CF_EMAIL_WORKER_NAME": {
         "description": "Worker name used when creating Cloudflare Email Routing rules. Set this to the deployed Worker name; if you rename the Worker, update this value too."
       },
@@ -78,7 +72,6 @@
     "nanoid": "^5.1.16",
     "next": "16.3.3",
     "postal-mime": "^2.7.4",
-    "qrcode": "^1.5.4",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-markdown": "^10.1.0",
@@ -97,7 +90,6 @@
     "@tailwindcss/postcss": "^4",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20.19.41",
-    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.1.7",
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^6.0.0",

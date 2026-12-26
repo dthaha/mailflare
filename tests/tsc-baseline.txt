@@ -40,5 +40,5 @@ src/app/api/calendar/events/route.ts(38,316): error TS2740: Type 'Uint8Array<Arr
 src/components/messages/thread-message-actions.tsx(52,15): error TS2345: Argument of type '{ starred: boolean; }' is not assignable to parameter of type 'SetStateAction<boolean>'.
 src/components/settings/api-keys-settings-utils.ts(18,2): error TS2322: Type 'unknown' is not assignable to type '{ error?: unknown; key?: string | undefined; apiKeys?: ManagedApiKey[] | undefined; }'.
 src/components/settings/import-messages.tsx(77,11): error TS18048: 'result.errors' is possibly 'undefined'.
-src/components/settings/utils.ts(36,2): error TS2741: Property 'domainId' is missing in type '{ id: string; localPart: string; hostname: string; displayName: string | null; hasAvatar: boolean | undefined; isPrimary: boolean | undefined; }' but required in type 'MailboxOption'.
+src/components/settings/utils.ts(30,2): error TS2741: Property 'domainId' is missing in type '{ id: string; localPart: string; hostname: string; displayName: string | null; hasAvatar: boolean | undefined; isPrimary: boolean | undefined; }' but required in type 'MailboxOption'.
 src/hooks/use-message-counts.ts(66,58): error TS18048: 'detail.inboxUnreadDelta' is possibly 'undefined'.

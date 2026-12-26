@@ -55,7 +55,7 @@ A [Paid Worker](https://developers.cloudflare.com/workers/platform/pricing/) pla
 Getting started takes three steps:
 
 1. **Deploy the app.** Click **Deploy to Cloudflare** and keep the app name as `mailflare`. The app will not work correctly under another Worker name.
-2. **Complete setup.** Open the deployed app and follow `/setup` to check the installation and create your admin account.
+2. **Complete setup.** Open the deployed app and sign in through Cloudflare Access. The first sign-in creates the admin account; continue to `/setup` to initialize the database and connect a domain.
 3. **Connect your domain.** Add a domain managed by the same Cloudflare account. Mailflare configures its email routing and helps you create the first mailbox.
 
 There is no `CF_TOKEN` to create. Onboard the domain to Email Routing, point its addresses (or the catch-all rule) at this Worker, and let Cloudflare write the MX/SPF/DKIM records — or declare the rules in `wrangler.jsonc` and create the records yourself. [Manual setup](./docs/manual-setup.md) has the exact list.
@@ -73,7 +73,7 @@ npm run db:migrate:local
 npm run dev
 ```
 
-Add your Cloudflare credentials to `.dev.vars`, then open [http://localhost:3000](http://localhost:3000). For sample local data, run `npm run db:seed` while the development server is running.
+Add your Cloudflare credentials to `.dev.vars`, then open [http://localhost:3000](http://localhost:3000). Set `ACCESS_DEV_EMAIL` in `.dev.vars` to act as that identity locally; production builds require a verified Cloudflare Access JWT (`ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` come from `wrangler.jsonc`). For sample local data, run `npm run db:seed` while the development server is running.
 
 The Cloudflare app uses vinext and the Cloudflare Vite plugin, including local D1, R2, Queues, and Durable Objects. Remote bindings are disabled by default. To use Workers AI locally, authenticate with Wrangler, select your account with `CLOUDFLARE_ACCOUNT_ID`, and run `CLOUDFLARE_REMOTE_BINDINGS=true npm run dev`.
 

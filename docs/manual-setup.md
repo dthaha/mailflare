@@ -24,7 +24,7 @@ The bindings that matter are already in `wrangler.jsonc`: `DB` (D1), `BUCKET`
 
 If you attach a custom domain to the Worker (for example `mail.hafamily.tech`),
 set `APP_URL` to that origin in `wrangler.jsonc` (or as a Worker variable).
-Links in email, password resets, JMAP and the MCP host check read it; without
+Links in email, JMAP and the MCP host check read it; without
 it they fall back to the origin of the incoming request.
 
 ## 2. Give hafamily.tech to Email Routing

@@ -1,14 +1,25 @@
 import type { BackupTableGroupId, DatabaseBackupDocument, DatabaseBackupTable, DatabaseRecord } from "./types";
+import { LEGACY_BACKUP_TABLES } from "./legacy-tables";
 import { mergeLegacyMessageBodies } from "./utils";
 import { BACKUP_TABLE_GROUPS, getSelectedBackupTables } from "./table-groups";
 
-const BACKUP_TABLES: DatabaseBackupTable[] = ["users", "domains", "mailboxes", "mailbox_access", "contacts", "folders", "api_keys", "messages", "message_attachments", "shared_attachment_links", "outbound_jobs", "routing_rules", "webhooks", "webhook_deliveries", "sessions", "audit_logs", "backup_settings", "backups", "app_settings", "license_settings", "email_templates", "calendar_events", "auto_reply_deliveries", "spam_token_stats", "spam_reputation", "spam_feedback", "mailbox_aliases", "password_reset_tokens", "mfa_recovery_codes", "login_challenges", "mailbox_agent_settings", "agent_conversations", "agent_chat_messages", "agent_jobs", "agent_draft_metadata", "agent_send_approvals", "mcp_key_mailboxes", 'ai_usage'];
+const BACKUP_TABLES: DatabaseBackupTable[] = ["users", "domains", "mailboxes", "mailbox_access", "contacts", "folders", "api_keys", "messages", "message_attachments", "shared_attachment_links", "outbound_jobs", "routing_rules", "webhooks", "webhook_deliveries", "audit_logs", "backup_settings", "backups", "app_settings", "license_settings", "email_templates", "calendar_events", "auto_reply_deliveries", "spam_token_stats", "spam_reputation", "spam_feedback", "mailbox_aliases", "mailbox_agent_settings", "agent_conversations", "agent_chat_messages", "agent_jobs", "agent_draft_metadata", "agent_send_approvals", "mcp_key_mailboxes", 'ai_usage'];
 /**
  * Tables every backup document must contain. Tables added to BACKUP_TABLES
  * after the format shipped are absent from older documents, so they stay
  * optional here and are filled in as empty on restore.
  */
-const REQUIRED_BACKUP_TABLES: DatabaseBackupTable[] = ["users", "domains", "mailboxes", "mailbox_access", "contacts", "folders", "api_keys", "messages", "message_attachments", "outbound_jobs", "routing_rules", "webhooks", "webhook_deliveries", "sessions", "audit_logs", "backup_settings", "backups", "app_settings", "license_settings"];
+const REQUIRED_BACKUP_TABLES: DatabaseBackupTable[] = ["users", "domains", "mailboxes", "mailbox_access", "contacts", "folders", "api_keys", "messages", "message_attachments", "outbound_jobs", "routing_rules", "webhooks", "webhook_deliveries", "audit_logs", "backup_settings", "backups", "app_settings", "license_settings"];
+/**
+ * Column list of `users` after migration 0044. Backups written before it carry
+ * the dropped password/reset/TOTP columns; restoring such a row verbatim would
+ * fail with "no such column", so restore projects users rows onto this list.
+ */
+const USERS_RESTORE_COLUMNS = new Set([
+	"id", "email", "forwarding_email", "name", "avatar_key", "role", "disabled",
+	"can_manage_mailboxes", "keyboard_shortcuts_enabled", "spam_protection_enabled",
+	"created_by_user_id", "created_at",
+]);
 const INSERT_BATCH_SIZE = 50;
 
 export function getBackupConfigurationStatus(_env?: CloudflareEnv) {
@@ -105,7 +116,10 @@ function isDatabaseBackupDocument(value: unknown): value is DatabaseBackupDocume
 	if (document.format !== "mailflare-database-backup" || document.version !== 1 || !document.tables) return false;
 	if (document.includedTables) {
 		if (!Array.isArray(document.includedTables) || !document.includedTables.length || new Set(document.includedTables).size !== document.includedTables.length) return false;
-		if (!document.includedTables.every((table) => BACKUP_TABLES.includes(table) && Array.isArray(document.tables?.[table]))) return false;
+		// Legacy names (tables dropped by migration 0044) are accepted so backups
+		// taken before the Access-only schema still validate; restore ignores their rows.
+		const knownTables: readonly string[] = [...BACKUP_TABLES, ...LEGACY_BACKUP_TABLES];
+		if (!document.includedTables.every((table) => knownTables.includes(table) && Array.isArray(document.tables?.[table]))) return false;
 	} else if (!REQUIRED_BACKUP_TABLES.every((table) => Array.isArray(document.tables?.[table]))) return false;
 	return BACKUP_TABLES.every((table) => {
 		const rows = document.tables?.[table];
@@ -114,11 +128,21 @@ function isDatabaseBackupDocument(value: unknown): value is DatabaseBackupDocume
 }
 
 function createInsertStatement(db: D1Database, table: DatabaseBackupTable, row: DatabaseRecord) {
-	const columns = Object.keys(row);
+	const source = table === "users" ? projectUsersRow(row) : row;
+	const columns = Object.keys(source);
 	if (columns.length === 0) throw new Error(`Backup contains an invalid ${table} record`);
 	const placeholders = columns.map(() => "?").join(", ");
 	const identifiers = columns.map((column) => `\`${column.replaceAll("`", "``")}\``).join(", ");
-	return db.prepare(`INSERT INTO ${table} (${identifiers}) VALUES (${placeholders})`).bind(...columns.map((column) => row[column]));
+	return db.prepare(`INSERT INTO ${table} (${identifiers}) VALUES (${placeholders})`).bind(...columns.map((column) => source[column]));
+}
+
+/** Pre-0044 users rows carry dropped auth columns; keep only the current schema's columns. */
+function projectUsersRow(row: DatabaseRecord): DatabaseRecord {
+	const projected: DatabaseRecord = {};
+	for (const [column, value] of Object.entries(row)) {
+		if (USERS_RESTORE_COLUMNS.has(column)) projected[column] = value;
+	}
+	return projected;
 }
 
 /** Backups written before a table joined BACKUP_TABLES simply omit it. */

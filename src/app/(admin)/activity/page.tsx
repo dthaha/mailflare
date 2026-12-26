@@ -22,7 +22,7 @@ export default function ActivityPage() {
       <div>
         <h1 className="text-3xl font-medium text-neutral-900">Activity</h1>
         <p className="mt-1 text-sm text-neutral-500">
-          Login and logout activity across user accounts.
+          Sign-in activity across user accounts.
         </p>
       </div>
 
@@ -57,7 +57,7 @@ export default function ActivityPage() {
             {!activity.isLoading && (activity.data ?? []).length === 0 && (
               <tr>
                 <td colSpan={4} className="px-5 py-4 text-sm text-neutral-500">
-                  No login or logout activity yet
+                  No sign-in activity yet
                 </td>
               </tr>
             )}
