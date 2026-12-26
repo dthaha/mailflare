@@ -3,6 +3,8 @@
 **Card:** t_3c842725 · **Decision:** Option 3, owner 2026-12-26 · **Type:** plan only (no source changes)
 **Supersedes:** fork rollout plan decision D6 ("no Cloudflare Access" because of JMAP / app-password clients). That reason is stale: Access only has to cover the browser; API keys keep working for JMAP, `/api/v1` and `/mcp`.
 
+**Revision 2 (2026-12-26):** amended after an independent review. Changes: §4.1/§4.2/§9 pre-0044 `users` INSERT needs a placeholder `password_hash`; §4.5 legacy backup `includedTables` validation; §5.4 CSRF and the Access `CF_Authorization` cookie (`same_site_cookie_attribute`); §7.5 missing `resetEmail` reads; §7.7/§8 corrections.
+
 ## 0. Summary of decisions
 
 | Topic | Decision |
@@ -31,7 +33,7 @@ Facts below were re-checked in the worktree `/home/hermes/repos/mailflare/.workt
 | --- | --- |
 | Single browser gate | `getCurrentUser` / `requireUser` in `src/lib/auth/cookies.ts` (28 lines). It reads `Authorization: Bearer` (browser `authFetch` sends a session token from `localStorage`) or the `ep_session` cookie via `getUserFromSession` (`src/lib/auth/session.ts`). |
 | API gate wrapper | `requireSessionUser(env, request)` in `src/lib/api/auth.ts` calls `getCurrentUser` and returns a 401 JSON response instead of throwing. |
-| Gate callers | 83 files under `src/app/api/**` call the gate: 65 call `getCurrentUser`/`requireUser` directly, 18 call `requireSessionUser` (119 call expressions in total). **Every one passes a `Request`** (`request` in 117 places, `_request` in `src/app/api/calendar/events/[eventId]/route.ts:33` and `src/app/api/messages/[messageId]/star/route.ts:15`). Nothing outside `src/app/api/**` calls it, and no server component calls it. |
+| Gate callers | 83 files under `src/app/api/**` call the gate: 65 call `getCurrentUser`/`requireUser` directly, 18 call `requireSessionUser` (117 call expressions in those 83 files; 119 including the two internal helper calls in `src/lib/api/auth.ts:20` and `src/lib/auth/cookies.ts:25`). **Every one passes a `Request`** (`request` in 115 of the API-file calls, `_request` in `src/app/api/calendar/events/[eventId]/route.ts:33` and `src/app/api/messages/[messageId]/star/route.ts:15`). No server component calls it; the only non-API callers are the two helpers themselves. |
 | 4th auth entry point | `worker.ts` lines 11-12 and 35 handle `/api/realtime` with `getUserFromSession(env, getSessionTokenFromRequest(request))` (cookie `ep_session` only, `src/lib/realtime/utils.ts`). |
 | Auth helpers | 22 files in `src/lib/auth/`. Sessions: `src/lib/auth/session.ts` (`SESSION_COOKIE = "ep_session"`, 30 days, SHA-256 token hash). Password: `src/lib/auth/password.ts` (bcrypt cost 12). MFA: `mfa.ts`, `mfa-types.d.ts`, `totp.ts`, `recovery-codes.ts`, `login-challenge.ts`. Reset: `password-reset.ts`, `password-reset-utils.ts`. Also `rate-limit.ts` (uses `LOGIN_RATE_LIMIT`), `turnstile.ts`, `activity.ts`, `admin.ts`, `origin.ts`, `setup.ts`, `setup-utils.ts`, `client.ts`/`client-types.d.ts`, `cookies.ts`, `logout.ts`, `types.d.ts`. |
 | Auth API routes | 7 files: `src/app/api/auth/{login,logout,me,register}/route.ts`, `src/app/api/auth/mfa/verify/route.ts`, `src/app/api/auth/password-reset/{request,confirm}/route.ts`. Plus `src/app/api/settings/password/{route,types.d,utils}.ts` and `src/app/api/settings/mfa/{route,enroll,confirm,disable,recovery-codes}/route.ts`. |
@@ -96,7 +98,7 @@ Target shape (same app, same AUD):
 | policies | `Deny everyone` (`c3d6dd0c-7598-46ef-9293-e52358460692`) | `Allow` `email: dha@hafamily.tech` first; after the admin/onboarding exists, `Allow email_domain: hafamily.tech` (mirrors `Hafamily Agent`). Delete the deny policy. |
 | session_duration | `24h` | keep `24h` or raise to `720h` (30 days) — see open question (h) |
 | allowed_idps | `[]` (all) | unchanged |
-| cookie settings | `enable_binding_cookie: false`, `http_only_cookie_attribute: true` | unchanged |
+| cookie settings | `enable_binding_cookie: false`, `http_only_cookie_attribute: true`, `same_site_cookie_attribute` unset | **set `same_site_cookie_attribute: "lax"`** (the Access cookie becomes the app credential — see §5.4); keep `enable_binding_cookie: false`, `http_only_cookie_attribute: true` |
 
 Why the hostname destination, not the worker destination:
 
@@ -303,7 +305,7 @@ ALTER TABLE `users` DROP COLUMN `totp_confirmed_at`;
 - Do **not** rebuild the `users` table: 25 FK children reference it, and a rebuild would need `PRAGMA defer_foreign_keys` and careful ordering. `DROP COLUMN` avoids that.
 - `ALTER TABLE ... DROP COLUMN` works on every existing table state here, so no conditional SQL is needed. The bundle generator (`scripts/generate-migration-bundle.mjs`) reads every `drizzle/migrations/*.sql` sorted, so no journal edit is needed (0041-0043 are also absent from `_journal.json`).
 - Applying: `/setup` on a fresh D1, or the **Update database** button in the Admin settings overview (`src/app/(admin)/admin/page.tsx:94` → `src/components/admin-update-card.tsx:169` → `POST /api/admin/migrations` → `applyPendingMigrations`, `src/lib/migrations/service.ts`) on the live D1. (The card says "Admin > General"; the button is currently on `/admin`, the Admin settings overview — `AdminUpdateCard` is imported only by `src/app/(admin)/admin/page.tsx`.) `POST /api/admin/migrations` requires an admin Access identity and an `Origin` header equal to the request origin (`src/app/api/admin/migrations/utils.ts:7-9`), so a manual curl must send both the Access token/cookie and `Origin: https://mail.hafamily.tech`.
-- Deploy order safety: the new code never selects the dropped columns (the Drizzle schema no longer defines them), so it runs correctly against the pre-0044 schema until the migration is applied. The reverse is unsafe (old code selects all schema columns), so always deploy code before applying the migration, and take a D1 backup / Time Travel bookmark first.
+- Deploy order safety: the new code never selects the dropped columns (the Drizzle schema no longer defines them), so **reads** run correctly against the pre-0044 schema until the migration is applied. **Writes to `users` are not safe before 0044**: `users.password_hash` is `NOT NULL` in the pre-0044 schema (`src/db/schema/index.ts:10`), so an `INSERT INTO users` that omits it fails with `NOT NULL constraint failed: users.password_hash` (reproduced on the migrated local D1 with the planned statements). Until 0044 is applied, `getAccessUser`'s auto-provision insert must include a placeholder `password_hash` (§4.2). The reverse order is unsafe too (old code selects all schema columns), so always deploy code before applying the migration, and take a D1 backup / Time Travel bookmark first.
 
 `src/db/schema/index.ts` edits:
 
@@ -323,7 +325,7 @@ ALTER TABLE `users` DROP COLUMN `totp_confirmed_at`;
 5. If no row exists, provision:
    - `const firstAdmin = !(await hasAdminAccount(env));` (`src/lib/auth/setup.ts`, falls back to `false` on missing table).
    - `const name = identity.name?.trim() || email.split("@")[0];`
-   - `await db.insert(users).values({ id: newId("usr"), email, name, role: firstAdmin ? "admin" : "user" }).onConflictDoNothing();` (`users.email` is unique; `onConflictDoNothing` makes concurrent first requests from the same browser (AuthGuard `/api/auth/me`, sidebar `/api/auth/me`, mailbox provider `/api/mailboxes`) idempotent). Optionally use a single `INSERT ... SELECT ... CASE WHEN EXISTS (SELECT 1 FROM users WHERE role = 'admin') THEN 'user' ELSE 'admin' END` statement if the two-admin race matters; behind an owner-only Access policy it does not.
+   - `await db.insert(users).values({ id: newId("usr"), email, name, role: firstAdmin ? "admin" : "user", passwordHash: "!access:" + crypto.randomUUID() }).onConflictDoNothing();` (`users.email` is unique; `onConflictDoNothing` makes concurrent first requests from the same browser (AuthGuard `/api/auth/me`, sidebar `/api/auth/me`, mailbox provider `/api/mailboxes`) idempotent). The placeholder `passwordHash` is required while the pre-0044 schema is live (`password_hash` is `NOT NULL`, `src/db/schema/index.ts:10`); no login path can read it after the swap. It is only needed while the column exists: phase 1 (rollout step 1, schema unchanged) writes it; the commit that lands migration 0044 drops the field from the Drizzle schema and from this insert, so 0044 must be applied as soon as that build is green (§9 step 4). Optionally use a single `INSERT ... SELECT ... CASE WHEN EXISTS (SELECT 1 FROM users WHERE role = 'admin') THEN 'user' ELSE 'admin' END` statement if the two-admin race matters; behind an owner-only Access policy it does not.
    - Re-select by email; if still null, return `null`.
    - Record `recordAuthActivity(env, { action: "auth.login", userId: user.id, request })` (`src/lib/auth/activity.ts`, already swallows failures) so Admin → Activity keeps recording the first sign-in (metadata: `ipAddress`, `city`, `country`, `device`, `platform`, `userAgent` from `getAuthActivityMetadata`). Logout activity is no longer recorded (Access owns logout).
    - Return the row. Default column values apply for the rest (`can_manage_mailboxes: false`, `keyboard_shortcuts_enabled: true`, `spam_protection_enabled: true`, `created_at` now).
@@ -344,7 +346,9 @@ ALTER TABLE `users` DROP COLUMN `totp_confirmed_at`;
 - `src/lib/backups/export.ts`: remove `"sessions"`, `"password_reset_tokens"`, `"mfa_recovery_codes"`, `"login_challenges"` from `BACKUP_TABLES` (line 5) and `"sessions"` from `REQUIRED_BACKUP_TABLES` (line 11). `assertBackupTablesCoverDatabase` then matches the post-0044 database.
 - `src/lib/backups/table-groups.ts`: remove the four from the `accounts` group (line 4).
 - `src/lib/backups/types.d.ts`: remove the four from the `DatabaseBackupTable` union (line 4).
-- **Old backups must still restore.** A backup document taken before 0044 contains rows for the dropped tables and `users` rows with `password_hash`, `reset_email`, `totp_secret`, `totp_enabled`, `totp_confirmed_at`. `isDatabaseBackupDocument` ignores extra table keys (it only validates tables in `BACKUP_TABLES`), so those documents pass validation; but `createInsertStatement` builds `INSERT INTO users (id, email, password_hash, …)` from the row's own keys and would fail with `no such column: password_hash`. Fix: in `restoreDatabaseRecords` (or `createInsertStatement`), project `users` rows to the current column list before inserting, e.g.
+- **Old backups must still restore.** A backup document taken before 0044 contains rows for the dropped tables and `users` rows with `password_hash`, `reset_email`, `totp_secret`, `totp_enabled`, `totp_confirmed_at`. Two layers break, not one:
+  1. **Validation rejects the document first.** `exportBackup` always writes `includedTables` (`src/lib/backups/export.ts:72`), and `isDatabaseBackupDocument` (`export.ts:106-109`) requires every name in `includedTables` to be in `BACKUP_TABLES` (`document.includedTables.every((table) => BACKUP_TABLES.includes(table) && Array.isArray(document.tables?.[table]))`). A pre-0044 export lists `sessions`, `password_reset_tokens`, `mfa_recovery_codes` and `login_challenges` there, so after removing them from `BACKUP_TABLES` every pre-0044 backup fails with "The selected file is not a valid Mailflare backup" before restore reaches any `INSERT`. Fix: keep a `LEGACY_BACKUP_TABLES` set with those four names and let `isDatabaseBackupDocument` accept `includedTables` entries in `BACKUP_TABLES ∪ LEGACY_BACKUP_TABLES` (still requiring the matching `tables` entry to be an array); the legacy rows are then ignored by `restoreDatabaseRecords` because it only iterates `BACKUP_TABLES`.
+  2. **`users` rows carry dropped columns.** `createInsertStatement` builds `INSERT INTO users (id, email, password_hash, …)` from the row's own keys and would fail with `no such column: password_hash`. Fix: in `restoreDatabaseRecords` (or `createInsertStatement`), project `users` rows to the current column list before inserting, e.g.
   ```ts
   const USERS_RESTORE_COLUMNS = new Set([
     "id", "email", "forwarding_email", "name", "avatar_key", "role", "disabled",
@@ -353,7 +357,7 @@ ALTER TABLE `users` DROP COLUMN `totp_confirmed_at`;
   ]);
   // table === "users" → Object.fromEntries(Object.entries(row).filter(([k]) => USERS_RESTORE_COLUMNS.has(k)))
   ```
-  Keep this filter limited to `users` (explicit list) so a future dropped column elsewhere is not silently ignored. Add a test: build a pre-0044-shaped document (users with `password_hash`, `sessions` etc.), apply the migrations to a SQLite helper DB, call `restoreDatabaseRecords`, assert the user row is restored and login-independent columns survive.
+  Keep the column filter limited to `users` (explicit list) so a future dropped column elsewhere is not silently ignored. Add a test: build a pre-0044-shaped document **with `includedTables` listing the four dropped tables** and `users` rows containing the dropped columns, apply the migrations to a SQLite helper DB, call `restoreDatabaseRecords`, assert the user row is restored and login-independent columns survive.
 - `REQUIRED_BACKUP_TABLES` stays a subset of `BACKUP_TABLES`; restore still deletes/inserts in FK order (parents first, children reversed).
 
 ---
@@ -509,6 +513,20 @@ Files that **cannot** pass a Request: none. (`worker.ts` is handled separately i
 - `src/components/auth/auth-guard.tsx`: remove the `/login` redirect at line 32 and the `mode="public"` branch (lines 38-41; no callers remain after deleting login/register/forgot/reset pages and rewriting setup). On 401 (valid Access identity but disabled user or missing token) render a short "No access — your Mailflare account is disabled. Ask an administrator, or sign out." with a link to `/cdn-cgi/access/logout` instead of redirecting. Keep the `requireMailbox` / `isSetup` redirects to `/setup` (lines 43-51) and `requireRole` check (53-56). `src/components/auth/auth-guard-types.d.ts`: drop `AuthGuardMode` and `mode`.
 - `src/app/page.tsx`: drop `getClientSessionToken` (lines 6, 17); always probe `/api/auth/me`; `src/app/utils.ts` `getHomeActions` (lines 61-70) should no longer link to `/login` — return `[{ href: "/inbox", label: "Dashboard", variant: "default" }]` when authenticated and `[{ href: "/setup", label: "Open Mailflare", variant: "default" }]` otherwise (Access handles sign-in at the edge).
 
+### 5.4 CSRF and the Access cookie (required before the switch)
+
+Today the browser credential is the `ep_session` cookie, set `httpOnly, secure, SameSite=Lax` by `src/app/api/auth/login/route.ts:65-71` (the browser client additionally sends `Authorization: Bearer <token>`, `src/lib/auth/client.ts`). After the swap the browser credential is Access's `CF_Authorization` cookie, whose attributes are controlled by the Access app. The live app `2fa70eac-dfbc-4ea4-aa57-c02febe77d3d` currently has no `same_site_cookie_attribute` set (the GET of the app omits the key), and the update body at the end of §9 does not set it either.
+
+The app's only CSRF defense is `hasValidSessionMutationOrigin` (`src/lib/auth/origin.ts`). Today 14 of the 76 mutating route files call it. After the plan's deletions, 58 cookie-authenticated mutating route files remain and 44 of them do not call it (e.g. `src/app/api/accounts/route.ts`, `src/app/api/mailboxes/route.ts`, `src/app/api/messages/bulk/route.ts`, `src/app/api/send/route.ts`, `src/app/api/drafts/route.ts`, `src/app/api/calendar/events/route.ts`, `src/app/api/routing-rules/route.ts`, `src/app/api/backups/restore/route.ts`, `src/app/api/settings/*`). With a cookie credential, a cross-site POST/PATCH/DELETE from a hostile page would be accepted by those handlers.
+
+Required changes:
+
+1. Set `"same_site_cookie_attribute": "lax"` in the Access app update body at the end of §9 (matches the old `ep_session` cookie and stops cookies on ordinary cross-site POST/PATCH/DELETE; Chrome's Lax+POST exception for cookies younger than 2 minutes is why item 2 still matters).
+2. Make the Origin check mandatory on every mutating handler: add a small `requireSameOrigin(request)` helper to `src/lib/auth/origin.ts` and call it at the top of every POST/PUT/PATCH/DELETE handler in `src/app/api/**` that is not API-key authenticated; add a source-level test in `tests/manual-dns-mode.test.mjs` that fails when a mutating `route.ts` (outside the API-key routes) does not reference `hasValidSessionMutationOrigin` or `requireSameOrigin`.
+3. In `src/lib/auth/origin.ts`, drop the `Authorization: Bearer` early return (line 3): the browser no longer sends a Bearer token, so the branch is dead, and leaving it lets any Bearer-bearing request skip the check.
+
+API-key routes (`/api/v1/*`, `/jmap`, `/mcp`) stay outside the Access cookie flow and keep API-key authentication; `hasValidSessionMutationOrigin` is not used there.
+
 ---
 
 ## 6. WebSocket path (`/api/realtime`)
@@ -654,10 +672,12 @@ Kept: `users` (stripped), `api_keys`, `mcp_key_mailboxes`, `audit_logs`, and the
 - `src/app/(admin)/accounts/[id]/page.tsx`: remove the "Reset password" field (103-117), `newPassword` use (39).
 - `src/app/(admin)/accounts/[id]/types.d.ts`: remove `newPassword` (11-12).
 - `src/app/(admin)/accounts/[id]/utils.ts`: remove `password` from `updateAccount` input (38, 117-124).
-- `src/app/api/accounts/route.ts`: drop `hashPassword` import (5) and `passwordHash` (56); `createUserAccountSchema` no longer has a password.
+- `src/app/api/accounts/route.ts`: drop `hashPassword` import (5), `passwordHash` (56) and `resetEmail: users.resetEmail` from the `.returning()` select (65); `createUserAccountSchema` no longer has a password.
+- `src/app/api/accounts/utils.ts`: drop `resetEmail` from `listAccountsForAdmin`'s select (18), from its return type (51) and from the row mapping (62).
+- `src/app/api/accounts/types.d.ts`: drop `password` (25) and `resetEmail` (5).
+- `src/app/(admin)/accounts/types.d.ts`: drop `resetEmail` (10).
 - `src/app/api/accounts/[id]/route.ts`: remove `deleteUserSessions` import/call (10, 51-52) and the password argument to `updateAccountCredentials` (50).
 - `src/app/api/accounts/[id]/utils.ts`: drop `hashPassword` (4) and the `password` branch (33).
-- `src/app/api/accounts/types.d.ts`: drop `password` (25).
 - `src/app/api/v1/accounts/utils.ts`: drop `hashPassword` (7) and `passwordHash` (43).
 - `src/app/api/v1/accounts/[id]/utils.ts`: drop `deleteUserSessions` (10, 42) and the password argument (41).
 - `src/app/(admin)/backups/page.tsx:101`: `onSuccess: () => window.location.assign("/login")` → `/inbox` (there is no `/login` page).
@@ -694,6 +714,7 @@ Kept: `users` (stripped), `api_keys`, `mcp_key_mailboxes`, `audit_logs`, and the
 - `docs/api.md`: delete "## Password reset and two-factor authentication" (lines 105-109); update account API bodies that list `password` (lines 43, 45) and "session auth" wording (line 87); note browser auth is Access; keep JMAP/app-passwords section (97).
 - `docs/deployment.md`: Step 2 (lines 10, 33-40) becomes Access setup: configure the Access app/`ACCESS_TEAM_DOMAIN`/`ACCESS_AUD`, first visit through Access auto-provisions the admin, `/setup` goes straight to onboarding; remove Turnstile mention (29); keep migration notes (120-128).
 - `docs/manual-setup.md`: line 27 mentions "password resets" for `APP_URL`; update to "links in email, JMAP and the MCP host check".
+- `CLAUDE.md`: lines 37, 96-111 still describe the `ep_session` cookie, password reset and TOTP MFA as the auth surface; rewrite that section to say browser auth is Cloudflare Access (`Cf-Access-Jwt-Assertion` verified in `getCurrentUser`) and API keys are the other surface.
 - `README.md`: lines 55-61 Deploy steps (replace "create your admin account" with Access sign-in/auto-provision); Local development (67-76): mention `.dev.vars` `ACCESS_DEV_EMAIL` and that Access fronts production; `npm run db:seed` still dev-only.
 - `src/app/(auth)/onboarding/onboarding-client.tsx`: no auth changes (uses `authFetch` and `/api/domains`, `/api/mailboxes`, which stay behind the Access gate).
 
@@ -751,7 +772,7 @@ export default async function SetupPage() {
 
 ## 8. Tests and gates
 
-`npm run verify` = `node scripts/verify-fork.mjs`: (1) `npm run db:bundle`, (2) `tsc --noEmit` delta vs `tests/tsc-baseline.txt`, (3) `eslint .` delta vs `tests/eslint-baseline.txt`, (4) every `tests/*.test.mjs` (the two known upstream failures are allowlisted; `tests/manual-dns-mode.test.mjs` is required and may never be allowlisted).
+`npm run verify` = `node scripts/verify-fork.mjs`: (1) `npm run db:bundle`, (2) `tsc --noEmit` delta vs `tests/tsc-baseline.txt`, (3) `eslint .` delta vs `tests/eslint-baseline.txt`, (4) every `tests/*.test.mjs` (the one known upstream failure, `tests/agent-email-tools.test.mjs`, is allowlisted; `tests/manual-dns-mode.test.mjs` is required and may never be allowlisted).
 
 ### 8.1 `tests/manual-dns-mode.test.mjs` additions
 
@@ -924,15 +945,15 @@ Also run `npm run verify` and `npm run build` (what Workers Builds runs: `npm ru
 
 ## 9. Rollout order
 
-Each step is reversible. The code is backward compatible with the old schema; the migration is the only destructive step, so it goes last with a backup.
+Each step is reversible. The code is backward compatible with the old schema for reads (see §4.1: the auto-provision INSERT needs a placeholder `passwordHash` while pre-0044 `password_hash` is `NOT NULL`); the migration is the only destructive step, so it goes last with a backup.
 
 | # | Step | Who | How | Verify | Rollback |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Snapshot baseline | owner/agent | Read `wrangler.jsonc`, Access app `2fa70eac…`, D1 Time Travel bookmark before the migration (`GET /accounts/{id}/d1/database/9ffa08d1-65af-4f04-a4f3-6e8642d94f08/time_travel/bookmark`). | JSON saved in the card comment. | — |
-| 1 | Code that reads Access | implementation card (follow-up) | Add `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` to `wrangler.jsonc` + `env.d.ts`, add `src/lib/auth/access.ts`, swap `src/lib/auth/cookies.ts`, `worker.ts`, client changes, AuthGuard, setup page, validators, accounts/profile fields (no schema change yet). `npm run verify && npm run build`, push to `main` (Workers Builds deploys production). | Deploy green; the lockdown app still denies all browser traffic, so behavior is unchanged; API-key paths remain blocked by the lockdown worker destination (unchanged). | `git revert` the commit and push; no data change. |
+| 1 | Code that reads Access | implementation card (follow-up) | Add `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` to `wrangler.jsonc` + `env.d.ts`, add `src/lib/auth/access.ts`, swap `src/lib/auth/cookies.ts`, `worker.ts`, client changes, AuthGuard, setup page, validators, accounts/profile fields (no schema change yet). `getAccessUser`'s auto-provision insert passes the placeholder `passwordHash: "!access:" + crypto.randomUUID()` (the pre-0044 `password_hash` column is `NOT NULL`, §4.1). `npm run verify && npm run build`, push to `main` (Workers Builds deploys production). | Deploy green; the lockdown app still denies all browser traffic, so behavior is unchanged; API-key paths remain blocked by the lockdown worker destination (unchanged). | `git revert` the commit and push; no data change. |
 | 2 | Swap the Access app (in place) | owner via Cloudflare MCP `execute` (account-user auth; shell `CLOUDFLARE_API_KEY` lacks Access grants) | `PUT /accounts/{account_id}/access/apps/2fa70eac-dfbc-4ea4-aa57-c02febe77d3d` with `name: "mailflare"`, destination `public` `mail.hafamily.tech` + overrides (`/api/v1/*`, `/jmap`, `/jmap/*`, `/.well-known/jmap`, `/mcp`), preserving `session_duration`, `allowed_idps`, cookie settings; optionally a second `public` destination `mailflare.dha02.workers.dev`. Then `POST …/policies` with `{ name: "Mailflare owner", decision: "allow", include: [{ email: { email: "dha@hafamily.tech" } }], precedence: 1 }`, then `DELETE …/policies/c3d6dd0c-7598-46ef-9293-e52358460692` (the deny-all policy). Do **not** delete/recreate the app: that mints a new AUD. | Read back the app: one `public` destination, allow policy, no deny policy. Unauthenticated `GET /` → 302 to team login; login as dha → app loads; `/api/auth/me` → 200 admin (auto-provisioned); `/setup` → onboarding. | Restore the destination `{ "type": "worker", "worker_id": "b5c01dbb04f14219b09ab18c23476e1e" }` and re-add the deny policy (AUD unchanged). |
 | 3 | Verify browser, API, JMAP, MCP, WebSocket | owner | Run the checklist in §8.5. Watch the Worker logs for Access JWKS fetch or verification errors. | All checks in §8.5 pass; the WebSocket is 101 with the cookie fallback if the header is absent. | If WS fails, confirm the cookie is sent; roll back step 2 if needed (the old sessions are gone after step 1, so the app is Access-only either way). |
-| 4 | Delete dead auth + migration | follow-up card | Delete the files in §7, update schema/validators/UI/backups, add `0044_access_only_auth.sql`, update tests/baselines/docs. Push to `main` → Workers Builds verifies and deploys. Then apply the migration via **Update database** on `/admin` (Admin settings overview) or `POST /api/admin/migrations` with an admin Access session and `Origin: https://mail.hafamily.tech` (or let `/setup` apply it on a fresh D1). | `npm run verify` green; Update database reports no pending migrations after applying; browser still works; logs in as admin; backup export/restore still work; old backup restore test passes; `/api/realtime` still 101. | Before applying the migration: code revert. After applying: D1 Time Travel restore to the step-0 bookmark (the dropped columns/tables are gone otherwise). |
+| 4 | Delete dead auth + migration | follow-up card | Delete the files in §7, update schema/validators/UI/backups, add `0044_access_only_auth.sql`, update tests/baselines/docs. Push to `main` → Workers Builds verifies and deploys. Then apply the migration via **Update database** on `/admin` (Admin settings overview) or `POST /api/admin/migrations` with an admin Access session and `Origin: https://mail.hafamily.tech` (or let `/setup` apply it on a fresh D1) **immediately** after the build is green: the dropped `passwordHash` field means auto-provision cannot insert a new user until 0044 is applied (no data loss; a first-time Access user in that window gets a 500, an existing user is unaffected). Alternative if a manual window is not acceptable: keep the placeholder argument until 0044 is applied and drop the column in a migration-only follow-up commit. | `npm run verify` green; Update database reports no pending migrations after applying; browser still works; logs in as admin; backup export/restore still work; old backup restore test passes; `/api/realtime` still 101. | Before applying the migration: code revert. After applying: D1 Time Travel restore to the step-0 bookmark (the dropped columns/tables are gone otherwise). |
 | 5 | Widen Access policy | owner | After the first admin exists and onboarding is done, replace the owner-only allow policy with `Allow email_domain hafamily.tech` (mirrors `Hafamily Agent`'s `AllHFTECH`; create an app-scoped policy rather than editing the shared reusable one). | A second family account logs in, gets `role: "user"` via auto-provision, sees no admin links. | Restore the owner-only policy. |
 
 **Risk to close before step 2.** Between making the Access app allow traffic and the Access-reading code being active, the old app's `/setup` accepts first-run registration from anyone the Access policy lets in (no admin exists yet, and Turnstile is unset). Mitigation: step 2's allow policy is `email: dha@hafamily.tech` only, and step 1 (Access-reading code) is deployed before step 2. Do not widen to `email_domain: hafamily.tech` until the admin row exists and onboarding is done (step 5). If the owner prefers to swap Access before the code lands, keep the allow list at the single owner email and complete `/setup` immediately.
@@ -962,6 +983,7 @@ Each step is reversible. The code is backward compatible with the old schema; th
   "session_duration": "24h",
   "enable_binding_cookie": false,
   "http_only_cookie_attribute": true,
+  "same_site_cookie_attribute": "lax",
   "options_preflight_bypass": false,
   "eager_redirect_cookie_setting": true
 }
@@ -989,7 +1011,7 @@ Each step is reversible. The code is backward compatible with the old schema; th
 
 ## 11. Suggested follow-up cards
 
-1. **Implement Access identity resolver + gate swap + client changes** (this plan, §3-§6): code, tests, docs; no schema migration yet. Deploy and verify with the lockdown app still in place (no user-visible change).
+1. **Implement Access identity resolver + gate swap + client changes** (this plan, §3-§6): code, tests, docs; no schema migration yet, and the auto-provision insert carries the placeholder `passwordHash` while pre-0044 `password_hash` is `NOT NULL` (§4.1). Deploy and verify with the lockdown app still in place (no user-visible change).
 2. **Swap the Access app** (owner, Cloudflare MCP `execute`): in-place update + owner-only allow policy + delete deny policy; verify checklist §8.5.
 3. **Delete dead auth + migration** (§4, §7, §8): schema/migration, backup lists + legacy restore, UI/API cleanup, tests, baselines.
 4. **Widen Access policy to `email_domain hafamily.tech`** after the first admin/onboarding exists.
